@@ -7,11 +7,11 @@ import awsConfig from './config';
 import { SignInForm, SignUpForm } from './components/Auth';
 import Dashboard from './components/Dashboard';
 import LandingPage from './components/LandingPage';
+import { ThemeProvider } from './hooks/useTheme';
 
-// No longer need ThemeProvider
 Amplify.configure(awsConfig);
 
-export default function App() {
+function AppContent() {
   const [user, setUser] = useState(null);
   const [authScreen, setAuthScreen] = useState('signIn');
   const [loading, setLoading] = useState(true);
@@ -34,8 +34,9 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="bg-gray-50 min-h-screen flex items-center justify-center text-gray-600">
-        <p>Loading...</p>
+      <div className="bg-[#F8F7F4] dark:bg-[#0E1110] min-h-screen flex flex-col items-center justify-center gap-3 text-stone-600 dark:text-stone-300">
+        <div className="h-8 w-8 rounded-full border-2 border-emerald-700 dark:border-emerald-400 border-t-transparent animate-spin" />
+        <p className="text-sm font-medium tracking-wide">Memuat DompetHub...</p>
       </div>
     );
   }
@@ -53,4 +54,12 @@ export default function App() {
   }
 
   return <Dashboard user={user} />;
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <AppContent />
+    </ThemeProvider>
+  );
 }

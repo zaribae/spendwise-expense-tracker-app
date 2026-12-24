@@ -1,4 +1,5 @@
 // src/components/BudgetManager.js
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
 
@@ -14,7 +15,6 @@ export default function BudgetManager({ budgets, transactions, onSetBudget, onDe
         let year = currentDate.getFullYear();
         let month = currentDate.getMonth();
 
-        // Determine the correct start and end dates for the cycle
         let startDate, endDate;
         if (currentDate.getDate() >= payday) {
             startDate = new Date(year, month, payday);
@@ -37,7 +37,7 @@ export default function BudgetManager({ budgets, transactions, onSetBudget, onDe
         const expenses = {};
         transactions
             .filter(t => {
-                const transactionDate = new Date(t.date + 'T00:00:00Z'); // Treat date as UTC
+                const transactionDate = new Date(t.date + 'T00:00:00Z');
                 return t.type === 'expense' && transactionDate >= cycleStartDate && transactionDate <= cycleEndDate;
             })
             .forEach(t => {
@@ -62,6 +62,7 @@ export default function BudgetManager({ budgets, transactions, onSetBudget, onDe
             inputValue: budgets.find(b => b.monthCategory === `${cycleMonthString}-${category}`)?.amount || '',
             showCancelButton: true,
             confirmButtonText: 'Save',
+            confirmButtonColor: '#047857',
             inputValidator: (value) => !value || value < 0 ? 'Please enter a valid amount' : null
         }).then((result) => {
             if (result.isConfirmed) {
@@ -82,7 +83,7 @@ export default function BudgetManager({ budgets, transactions, onSetBudget, onDe
             icon: 'warning',
             showCancelButton: true,
             confirmButtonText: 'Yes, reset it!',
-            confirmButtonColor: '#DC2626',
+            confirmButtonColor: '#C85A32',
         }).then((result) => {
             if (result.isConfirmed) {
                 onDeleteBudget(monthCategory);
@@ -96,59 +97,102 @@ export default function BudgetManager({ budgets, transactions, onSetBudget, onDe
         const endDay = end.getDate();
         const endMonth = end.toLocaleString('default', { month: 'short' });
         const year = start.getFullYear();
-        return `${startDay} ${startMonth} - ${endDay} ${endMonth} ${year}`;
+        return `${startDay} ${startMonth} – ${endDay} ${endMonth} ${year}`;
     };
 
     return (
-        <div className="bg-white p-6 rounded-xl shadow-md border border-slate-200">
-            <div className="flex justify-between items-center mb-4">
-                <h2 className="text-2xl font-bold text-slate-800">Budgeting</h2>
-                <div className="flex items-center space-x-2">
-                    <button onClick={handlePrevCycle} className="px-3 py-1 bg-gray-200 rounded-md hover:bg-gray-300">‹ Prev</button>
-                    <button onClick={handleNextCycle} className="px-3 py-1 bg-gray-200 rounded-md hover:bg-gray-300">Next ›</button>
+        <div className="bg-white dark:bg-[#161A18] p-5 sm:p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800 animate-fade-in">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
+                <div>
+                    <h2 className="text-2xl font-bold text-stone-900 dark:text-stone-100">Budgeting</h2>
+                    <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                        {formatDateRange(cycleStartDate, cycleEndDate)}
+                    </p>
+                </div>
+                <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={handlePrevCycle}
+                        aria-label="Previous cycle"
+                        className="p-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleNextCycle}
+                        aria-label="Next cycle"
+                        className="p-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                    >
+                        <ChevronRight className="h-4 w-4" />
+                    </button>
                 </div>
             </div>
-            <p className="text-center font-semibold text-blue-500 mb-4">
-                {formatDateRange(cycleStartDate, cycleEndDate)}
-            </p>
-            <div className="space-y-4">
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {expenseCategories.map(category => {
                     const budget = budgets.find(b => b.monthCategory === `${cycleMonthString}-${category}`);
                     const spent = monthlyExpenses[category] || 0;
-                    const percentage = budget ? Math.min((spent / budget.amount) * 100, 100) : 0;
+                    const rawPercentage = budget && budget.amount > 0 ? (spent / budget.amount) * 100 : 0;
+                    const percentage = Math.min(rawPercentage, 100);
                     const remaining = budget ? budget.amount - spent : 0;
 
-                    let progressBarColor = 'bg-blue-500';
-                    if (percentage > 75) progressBarColor = 'bg-yellow-500';
-                    if (percentage >= 100) progressBarColor = 'bg-red-600';
+                    let progressBarColor = 'bg-emerald-600 dark:bg-emerald-500';
+                    if (rawPercentage > 75) progressBarColor = 'bg-amber-500';
+                    if (rawPercentage >= 100) progressBarColor = 'bg-[#C85A32] dark:bg-[#F08C69]';
 
                     return (
-                        <div key={category}>
-                            <div className="flex justify-between items-center mb-1">
-                                <span className="font-semibold text-slate-700">{category}</span>
-                                <span className="text-sm text-gray-500">
-                                    {formatIDR(spent)} / {budget ? formatIDR(budget.amount) : 'Not Set'}
-                                </span>
-                            </div>
-                            <div className="w-full bg-gray-200 rounded-full h-5 relative">
-                                <div className={`${progressBarColor} h-5 rounded-full flex items-center justify-center`} style={{ width: `${percentage}%` }}>
-                                    {percentage > 10 && (
-                                        <span className="text-xs font-bold text-white">
-                                            {Math.round(percentage)}%
-                                        </span>
-                                    )}
+                        <div
+                            key={category}
+                            className="p-4 rounded-2xl bg-stone-50/70 dark:bg-[#0E1110] border border-stone-200/70 dark:border-stone-800 flex flex-col justify-between gap-3"
+                        >
+                            <div className="flex justify-between items-start gap-2">
+                                <div>
+                                    <span className="font-bold text-stone-900 dark:text-stone-100">{category}</span>
+                                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 tabular-nums">
+                                        {formatIDR(spent)} / {budget ? formatIDR(budget.amount) : 'Not Set'}
+                                    </p>
                                 </div>
+                                {budget && (
+                                    <span className={`text-xs font-bold px-2 py-0.5 rounded-md tabular-nums ${
+                                        rawPercentage >= 100
+                                            ? 'bg-orange-100 dark:bg-orange-950/60 text-[#C85A32] dark:text-[#F08C69]'
+                                            : rawPercentage > 75
+                                                ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+                                                : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                    }`}>
+                                        {Math.round(rawPercentage)}%
+                                    </span>
+                                )}
                             </div>
-                            <div className="flex justify-between items-center mt-1">
-                                <span className={`text-xs ${remaining < 0 ? 'text-red-600' : 'text-gray-500'}`}>
-                                    {remaining < 0 ? `Overspent by ${formatIDR(Math.abs(remaining))}` : `${formatIDR(remaining)} remaining`}
+
+                            <div className="w-full bg-stone-200/80 dark:bg-stone-800 rounded-full h-2.5 overflow-hidden">
+                                <div
+                                    className={`${progressBarColor} h-2.5 rounded-full transition-all duration-500`}
+                                    style={{ width: `${percentage}%` }}
+                                />
+                            </div>
+
+                            <div className="flex justify-between items-center text-xs">
+                                <span className={`font-medium tabular-nums ${remaining < 0 ? 'text-[#C85A32] dark:text-[#F08C69] font-semibold' : 'text-stone-500 dark:text-stone-400'}`}>
+                                    {budget
+                                        ? (remaining < 0 ? `Overspent ${formatIDR(Math.abs(remaining))}` : `${formatIDR(remaining)} left`)
+                                        : 'No budget limit set'}
                                 </span>
-                                <div className="flex space-x-2">
-                                    <button onClick={() => handleSetBudget(category)} className="text-xs text-blue-600 hover:underline">
+                                <div className="flex items-center gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSetBudget(category)}
+                                        className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                                    >
                                         {budget ? 'Edit' : 'Set Budget'}
                                     </button>
                                     {budget && (
-                                        <button onClick={() => handleResetBudget(category)} className="text-xs text-red-600 hover:underline">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleResetBudget(category)}
+                                            className="font-semibold text-[#C85A32] dark:text-[#F08C69] hover:underline"
+                                        >
                                             Reset
                                         </button>
                                     )}

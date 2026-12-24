@@ -1,4 +1,5 @@
 // src/components/TransactionList.js
+import { ChevronLeft, ChevronRight, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import TransactionModal from './TransactionModal';
 
@@ -41,42 +42,94 @@ export default function TransactionList({ transactions, onAdd, onUpdate, onDelet
     return (
         <>
             {isModalOpen && <TransactionModal transaction={editingTransaction} onSave={handleSave} onClose={closeModal} selectedDate={toYMD(selectedDate)} />}
-            <div className="bg-white p-6 rounded-xl shadow-md border border-slate-200">
-                <div className="flex flex-col sm:flex-row justify-between items-center mb-4 gap-4">
-                    <h3 className="text-xl font-bold text-slate-800">Daily Transactions</h3>
-                    <div className="flex items-center space-x-2">
-                        <button onClick={handlePrevDay} className="px-3 py-1 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition-colors">‹ Prev</button>
-                        {!isToday && <button onClick={handleGoToToday} className="px-3 py-1 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition-colors">Today</button>}
-                        <button onClick={handleNextDay} disabled={isToday} className="px-3 py-1 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 disabled:opacity-50 transition-colors">Next ›</button>
-                        <button onClick={openAddModal} className="px-3 py-1 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition-colors shadow-sm">Add Manually</button>
+            <div className="bg-white dark:bg-[#161A18] p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3">
+                    <div>
+                        <h3 className="text-xl font-bold text-stone-900 dark:text-stone-100">Daily Transactions</h3>
+                        <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400 mt-0.5">
+                            {new Intl.DateTimeFormat('en-US', { dateStyle: 'full' }).format(selectedDate)}
+                        </p>
+                    </div>
+                    <div className="flex items-center gap-2 self-end sm:self-auto">
+                        <button
+                            type="button"
+                            onClick={handlePrevDay}
+                            aria-label="Previous day"
+                            className="p-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                        >
+                            <ChevronLeft className="h-4 w-4" />
+                        </button>
+                        {!isToday && (
+                            <button
+                                type="button"
+                                onClick={handleGoToToday}
+                                className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                            >
+                                Today
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={handleNextDay}
+                            disabled={isToday}
+                            aria-label="Next day"
+                            className="p-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-40 transition-colors"
+                        >
+                            <ChevronRight className="h-4 w-4" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={openAddModal}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold rounded-xl transition-colors shadow-sm"
+                        >
+                            <Plus className="h-4 w-4" />
+                            <span>Add Manually</span>
+                        </button>
                     </div>
                 </div>
 
-                <h4 className="text-lg font-semibold text-center text-blue-500 mb-4">
-                    {new Intl.DateTimeFormat('en-US', { dateStyle: 'full' }).format(selectedDate)}
-                </h4>
-
-                <div className="space-y-3">
+                <div className="divide-y divide-stone-100 dark:divide-stone-800">
                     {filteredTransactions.length > 0 ? (
                         filteredTransactions.map(t => (
-                            <div key={t.transactionId} className="flex justify-between items-center p-3 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors">
-                                <div>
-                                    <p className="font-semibold text-slate-800">{t.description || t.category}</p>
-                                    <p className="text-sm text-gray-500">{t.category}</p>
+                            <div key={t.transactionId} className="flex justify-between items-center py-3.5 px-2 -mx-2 rounded-xl hover:bg-stone-50 dark:hover:bg-[#0E1110]/60 transition-colors gap-3">
+                                <div className="min-w-0">
+                                    <p className="font-semibold text-stone-900 dark:text-stone-100 truncate">{t.description || t.category}</p>
+                                    <span className="inline-block mt-1 text-xs font-medium px-2 py-0.5 rounded-md bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">
+                                        {t.category}
+                                    </span>
                                 </div>
-                                <div className="flex items-center space-x-4">
-                                    <p className={`font-bold text-lg ${t.type === 'income' ? 'text-emerald-500' : 'text-red-600'}`}>
+                                <div className="flex items-center gap-3 shrink-0">
+                                    <p className={`font-bold text-base sm:text-lg tabular-nums ${t.type === 'income' ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#C85A32] dark:text-[#F08C69]'}`}>
                                         {t.type === 'income' ? '+' : '-'}Rp{new Intl.NumberFormat('id-ID').format(t.amount)}
                                     </p>
-                                    <div className="flex space-x-2">
-                                        <button onClick={() => openEditModal(t)} className="text-xs text-blue-600 hover:underline">Edit</button>
-                                        <button onClick={() => handleDelete(t.transactionId)} className="text-xs text-red-600 hover:underline">Delete</button>
+                                    <div className="flex items-center gap-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => openEditModal(t)}
+                                            aria-label="Edit transaction"
+                                            className="p-1.5 rounded-lg text-stone-400 hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                                        >
+                                            <Pencil className="h-4 w-4" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleDelete(t.transactionId)}
+                                            aria-label="Delete transaction"
+                                            className="p-1.5 rounded-lg text-stone-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                        </button>
                                     </div>
                                 </div>
                             </div>
                         ))
                     ) : (
-                        <p className="text-center text-gray-500 py-8">No transactions for this day.</p>
+                        <div className="text-center py-10 flex flex-col items-center">
+                            <div className="h-12 w-12 rounded-2xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-stone-400 mb-3">
+                                <Receipt className="h-6 w-6" />
+                            </div>
+                            <p className="text-sm font-medium text-stone-600 dark:text-stone-400">No transactions for this day.</p>
+                        </div>
                     )}
                 </div>
             </div>

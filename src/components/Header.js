@@ -1,25 +1,49 @@
 // src/components/Header.js
+import { LogOut, Moon, Sun } from 'lucide-react';
+import { useTheme } from '../hooks/useTheme';
 
 export default function Header({ user, onSignOut }) {
+    const { isDark, toggleTheme } = useTheme();
+
     return (
-        <header className="bg-white shadow-sm sticky top-0 z-40 backdrop-blur-sm">
+        <header className="sticky top-0 z-40 bg-[#F8F7F4]/85 dark:bg-[#0E1110]/85 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800 transition-colors">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex justify-between items-center py-3">
-                    <img
-                        src="/images/logo.PNG"
-                        alt="DompetHub Logo"
-                        className="h-16 w-auto object-contain"
-                    />
-                    <div className="flex items-center space-x-2 sm:space-x-4">
-                        {/* FIX: Hide welcome text on extra-small screens */}
-                        <span className="text-gray-600 hidden sm:block">
-                            Welcome, {user.name || user.username}
-                        </span>
+                <div className="flex justify-between items-center h-16">
+                    <div className="flex items-center gap-3">
+                        <div className="dark:bg-white/95 dark:px-2.5 dark:py-1 dark:rounded-xl transition-colors">
+                            <img
+                                src="/images/logo.PNG"
+                                alt="DompetHub Logo"
+                                className="h-10 sm:h-11 w-auto object-contain"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 sm:gap-3">
                         <button
-                            onClick={onSignOut}
-                            className="bg-red-600 text-white px-3 py-2 sm:px-4 rounded-lg hover:bg-red-700 text-sm font-medium transition-colors shadow-sm"
+                            type="button"
+                            onClick={toggleTheme}
+                            aria-label="Toggle dark mode"
+                            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                            className="p-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#161A18] text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors shadow-sm"
                         >
-                            Sign Out
+                            {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-stone-700" />}
+                        </button>
+
+                        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#161A18] border border-stone-200/80 dark:border-stone-800 text-sm text-stone-600 dark:text-stone-300">
+                            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                            <span className="font-medium truncate max-w-[160px]">
+                                {user.name || user.username}
+                            </span>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={onSignOut}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#161A18] text-stone-700 dark:text-stone-200 hover:border-red-300 hover:text-red-600 dark:hover:border-red-800 dark:hover:text-red-400 text-sm font-medium transition-colors shadow-sm"
+                        >
+                            <LogOut className="h-4 w-4" />
+                            <span className="hidden sm:inline">Sign Out</span>
                         </button>
                     </div>
                 </div>

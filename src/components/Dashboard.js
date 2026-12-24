@@ -1,6 +1,20 @@
 // src/components/Dashboard.js
 import { del, get, post, put } from 'aws-amplify/api';
 import { fetchAuthSession, signOut, updateUserAttribute } from 'aws-amplify/auth';
+import {
+    Calendar,
+    History,
+    LayoutDashboard,
+    Menu,
+    PieChart,
+    Plus,
+    Send,
+    Sparkles,
+    Store,
+    User,
+    Wallet,
+    X
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import Swal from 'sweetalert2';
 
@@ -18,15 +32,31 @@ import TransactionHistory from './TransactionHistory';
 import TransactionList from './TransactionList';
 import UserProfile from './UserProfile';
 
-// Icons for navigation
-const CalendarIcon = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>;
-const CashierIcon = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 10v-1m0-6H9.401M14.599 12H12m0 0L9.401 16m5.198-4L12 8m0 0L9.401 4M12 20a8 8 0 100-16 8 8 0 000 16z" /></svg>;
-const OverviewIcon = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" /></svg>;
-const HistoryIcon = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>;
-const BudgetIcon = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 8h6m-5 4h4m5 6H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2z" /></svg>;
-const ProfileIcon = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>;
-const AssetIcon = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>;
-const ChatIcon = () => <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>;
+const NAV_GROUPS = [
+    {
+        label: 'Utama',
+        items: [
+            { id: 'overview', name: 'Overview', icon: LayoutDashboard },
+            { id: 'history', name: 'History', icon: History },
+            { id: 'calendar', name: 'Calendar', icon: Calendar },
+        ]
+    },
+    {
+        label: 'Perencanaan',
+        items: [
+            { id: 'budget', name: 'Budgeting', icon: PieChart },
+            { id: 'assets', name: 'Assets', icon: Wallet },
+        ]
+    },
+    {
+        label: 'Alat & Akun',
+        items: [
+            { id: 'cashier', name: 'Mode Kasir', icon: Store },
+            { id: 'advisor', name: 'AI Advisor', icon: Sparkles },
+            { id: 'profile', name: 'Profile', icon: User },
+        ]
+    }
+];
 
 export default function Dashboard({ user }) {
     const [transactions, setTransactions] = useState([]);
@@ -35,6 +65,7 @@ export default function Dashboard({ user }) {
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('overview');
+    const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
 
     const [chatMessages, setChatMessages] = useState([
         { role: 'assistant', content: 'Hello! I am your AI Financial Advisor. Ask me anything about your spending!' }
@@ -73,7 +104,7 @@ export default function Dashboard({ user }) {
             else setStats(null);
             if (Array.isArray(budgetData)) setBudgets(budgetData);
             else setBudgets([]);
-            if (Array.isArray(assetData)) setAssets(assetData); // Set Assets
+            if (Array.isArray(assetData)) setAssets(assetData);
             else setAssets([]);
         } catch (error) {
             console.error("Error fetching data:", error);
@@ -113,8 +144,8 @@ export default function Dashboard({ user }) {
             text: "You won't be able to revert this!",
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#3B82F6',
-            cancelButtonColor: '#DC2626',
+            confirmButtonColor: '#047857',
+            cancelButtonColor: '#C85A32',
             confirmButtonText: 'Yes, delete it!'
         }).then(async (result) => {
             if (result.isConfirmed) {
@@ -154,7 +185,6 @@ export default function Dashboard({ user }) {
                     value: String(settings.payday)
                 }
             });
-            // Refresh all data to reflect the new cycle
             fetchData();
             Swal.fire('Settings Saved!', 'Your budget cycle has been updated.', 'success');
         } catch (error) {
@@ -171,7 +201,7 @@ export default function Dashboard({ user }) {
                 path: `/budgets/${monthCategory}`,
                 options: { headers: { Authorization: authToken } }
             }).response;
-            fetchData(); // Refresh data
+            fetchData();
             Swal.fire('Budget Reset!', 'The budget for this category has been unset.', 'success');
         } catch (error) {
             console.error("Error deleting budget:", error);
@@ -179,7 +209,6 @@ export default function Dashboard({ user }) {
         }
     };
 
-    // Helper function to make authenticated API calls
     const handleApiCall = async (method, path, body = null) => {
         try {
             const authToken = await getAuthToken();
@@ -233,71 +262,100 @@ export default function Dashboard({ user }) {
         }
     };
 
+    const selectTab = (tabId) => {
+        setActiveTab(tabId);
+        setIsMoreMenuOpen(false);
+    };
 
-    const NavButton = ({ tabName, icon, children }) => (
-        <button
-            onClick={() => setActiveTab(tabName)}
-            className={`flex items-center w-full text-left px-4 py-3 rounded-lg transition-colors ${activeTab === tabName ? 'bg-blue-500 text-white' : 'text-gray-600 hover:bg-blue-100'}`}
-        >
-            {icon} {children}
-        </button>
-    );
+    const handleQuickAdd = () => {
+        setActiveTab('overview');
+        setIsMoreMenuOpen(false);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
 
     return (
-        <div className="bg-gray-50 min-h-screen flex flex-col">
+        <div className="bg-[#F8F7F4] dark:bg-[#0E1110] min-h-screen flex flex-col transition-colors">
             <Header user={user} onSignOut={handleSignOut} />
-            <div className="max-w-7xl w-full mx-auto flex-grow p-4 sm:p-6 lg:p-8">
-                {/* FIX: Changed to a flex layout that wraps on mobile */}
+
+            <div className="max-w-7xl w-full mx-auto flex-grow px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:pb-10">
                 <div className="flex flex-col lg:flex-row gap-8">
-                    {/* Sidebar Navigation */}
-                    <aside className="lg:w-1/4">
-                        <div className="bg-white p-4 rounded-xl shadow-md border border-slate-200 space-y-2">
-                            <NavButton tabName="overview" icon={<OverviewIcon />}>Overview</NavButton>
-                            <NavButton tabName="cashier" icon={<CashierIcon />}>Mode Kasir</NavButton>
-                            <NavButton tabName="calendar" icon={<CalendarIcon />}>Calendar</NavButton>
-                            <NavButton tabName="history" icon={<HistoryIcon />}>History</NavButton>
-                            <NavButton tabName="budget" icon={<BudgetIcon />}>Budgeting</NavButton>
-                            <NavButton tabName="assets" icon={<AssetIcon />}>Assets</NavButton>
-                            <NavButton tabName="profile" icon={<ProfileIcon />}>Profile</NavButton>
-                            <NavButton tabName="advisor" icon={<ChatIcon />}>AI Advisor</NavButton>
+                    {/* Desktop Sticky Sidebar */}
+                    <aside className="hidden lg:block w-60 shrink-0">
+                        <div className="sticky top-24 bg-white dark:bg-[#161A18] p-3.5 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm space-y-5">
+                            {NAV_GROUPS.map((group) => (
+                                <div key={group.label}>
+                                    <p className="px-3 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+                                        {group.label}
+                                    </p>
+                                    <div className="space-y-1">
+                                        {group.items.map((item) => {
+                                            const Icon = item.icon;
+                                            const isActive = activeTab === item.id;
+                                            return (
+                                                <button
+                                                    key={item.id}
+                                                    type="button"
+                                                    onClick={() => selectTab(item.id)}
+                                                    className={`flex items-center gap-3 w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                                                        isActive
+                                                            ? 'bg-emerald-900 text-white dark:bg-emerald-600 shadow-sm'
+                                                            : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800/70 hover:text-stone-900 dark:hover:text-white'
+                                                    }`}
+                                                >
+                                                    <Icon className="h-4 w-4 shrink-0" />
+                                                    <span>{item.name}</span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            ))}
                         </div>
                     </aside>
 
                     {/* Main Content Area */}
-                    <main className="flex-1">
+                    <main className="flex-1 min-w-0">
                         {activeTab === 'overview' && (
-                            <div className="space-y-8">
+                            <div className="space-y-6 animate-fade-in">
                                 <AddTransactionForm onTransactionAdded={fetchData} />
 
                                 <MonthlySummary stats={stats} />
-                                <div className="bg-blue-50 border-l-4 border-blue-500 rounded-r-lg p-5 mb-6 flex flex-col sm:flex-row items-center justify-between shadow-sm">
-                                    <div className="flex items-center mb-4 sm:mb-0">
-                                        {/* Telegram Icon (SVG) */}
-                                        <div className="bg-blue-500 p-3 rounded-full mr-4">
-                                            <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
-                                                <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
-                                            </svg>
+
+                                {/* Editorial Telegram Banner */}
+                                <div className="bg-white dark:bg-[#161A18] border border-stone-200/80 dark:border-stone-800 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+                                    <div className="flex items-center gap-4">
+                                        <div className="h-11 w-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-800/60 flex items-center justify-center shrink-0">
+                                            <Send className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
                                         </div>
                                         <div>
-                                            <h3 className="text-lg font-bold text-blue-900">New: DompetHub Telegram Bot! 🚀</h3>
-                                            <p className="text-blue-700 text-sm mt-1">
-                                                Log expenses and chat with your AI Advisor directly from Telegram. Fast, smart, and fully synced.
+                                            <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">
+                                                DompetHub Telegram Bot
+                                            </h3>
+                                            <p className="text-sm text-stone-500 dark:text-stone-400 mt-0.5">
+                                                Catat transaksi & tanya AI Advisor langsung dari chat Telegram Anda.
                                             </p>
                                         </div>
                                     </div>
-
-                                    {/* Link this button to your Profile page where the "Connect Telegram" button is */}
                                     <button
-                                        onClick={() => setActiveTab('profile')}
-                                        className="bg-blue-500 hover:bg-blue-600 transition-colors text-white font-semibold py-2 px-5 rounded-lg whitespace-nowrap shadow-sm"
+                                        type="button"
+                                        onClick={() => selectTab('profile')}
+                                        className="px-4 py-2 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:bg-stone-800 dark:hover:bg-white text-sm font-semibold whitespace-nowrap transition-colors"
                                     >
                                         Connect Now
                                     </button>
                                 </div>
-                                <div className="bg-white p-6 rounded-xl shadow-md border border-slate-200">
-                                    <h2 className="text-2xl font-bold text-slate-800 mb-4">Financial Charts</h2>
-                                    {loading ? <p>Loading charts...</p> : !stats ? <p>No data.</p> : <MonthlyStats stats={stats} />}
+
+                                <div className="bg-white dark:bg-[#161A18] p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800">
+                                    <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100 mb-4">Financial Charts</h2>
+                                    {loading ? (
+                                        <p className="text-sm text-stone-500 dark:text-stone-400 py-8 text-center">Loading charts...</p>
+                                    ) : !stats ? (
+                                        <p className="text-sm text-stone-500 dark:text-stone-400 py-8 text-center">No data.</p>
+                                    ) : (
+                                        <MonthlyStats stats={stats} />
+                                    )}
                                 </div>
+
                                 <TransactionList
                                     transactions={transactions}
                                     onAdd={handleAddTransaction}
@@ -338,18 +396,134 @@ export default function Dashboard({ user }) {
                                 setMessages={setChatMessages}
                             />
                         )}
-
-                        {activeTab === 'profile' &&
+                        {activeTab === 'profile' && (
                             <UserProfile
                                 user={user}
                                 transactions={transactions}
                                 onUpdateSettings={handleUpdateSettings}
                             />
-                        }
+                        )}
                     </main>
                 </div>
             </div>
-            <Footer />
+
+            {/* Mobile More Drawer */}
+            {isMoreMenuOpen && (
+                <div className="lg:hidden fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-sm flex items-end" onClick={() => setIsMoreMenuOpen(false)}>
+                    <div
+                        className="w-full bg-white dark:bg-[#161A18] rounded-t-3xl p-5 border-t border-stone-200 dark:border-stone-800 shadow-2xl animate-fade-in"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between mb-4">
+                            <span className="text-sm font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">Menu Lainnya</span>
+                            <button
+                                type="button"
+                                onClick={() => setIsMoreMenuOpen(false)}
+                                className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+                            >
+                                <X className="h-5 w-5" />
+                            </button>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 pb-4">
+                            {[
+                                { id: 'calendar', name: 'Calendar', icon: Calendar },
+                                { id: 'cashier', name: 'Mode Kasir', icon: Store },
+                                { id: 'advisor', name: 'AI Advisor', icon: Sparkles },
+                                { id: 'profile', name: 'Profile', icon: User },
+                            ].map((item) => {
+                                const Icon = item.icon;
+                                const isActive = activeTab === item.id;
+                                return (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        onClick={() => selectTab(item.id)}
+                                        className={`flex items-center gap-3 p-3.5 rounded-2xl border text-sm font-semibold transition-all ${
+                                            isActive
+                                                ? 'bg-emerald-900 text-white border-emerald-900 dark:bg-emerald-600 dark:border-emerald-600'
+                                                : 'bg-stone-50 dark:bg-[#0E1110] text-stone-700 dark:text-stone-200 border-stone-200/80 dark:border-stone-800'
+                                        }`}
+                                    >
+                                        <Icon className="h-4 w-4 shrink-0" />
+                                        <span>{item.name}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Mobile Bottom Navigation Bar */}
+            <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#161A18]/95 backdrop-blur-md border-t border-stone-200/80 dark:border-stone-800 px-2 py-1.5">
+                <div className="max-w-md mx-auto grid grid-cols-5 items-center">
+                    {[
+                        { id: 'overview', name: 'Overview', icon: LayoutDashboard },
+                        { id: 'history', name: 'History', icon: History },
+                    ].map((item) => {
+                        const Icon = item.icon;
+                        const isActive = activeTab === item.id;
+                        return (
+                            <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => selectTab(item.id)}
+                                className={`flex flex-col items-center justify-center py-1.5 text-[11px] font-medium transition-colors ${
+                                    isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-500 dark:text-stone-400'
+                                }`}
+                            >
+                                <Icon className="h-5 w-5 mb-0.5" />
+                                <span>{item.name}</span>
+                            </button>
+                        );
+                    })}
+
+                    <div className="flex justify-center">
+                        <button
+                            type="button"
+                            onClick={handleQuickAdd}
+                            aria-label="Quick Add Transaction"
+                            className="h-11 w-11 -mt-4 rounded-2xl bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white shadow-lg flex items-center justify-center transition-transform active:scale-95"
+                        >
+                            <Plus className="h-5 w-5" />
+                        </button>
+                    </div>
+
+                    {[
+                        { id: 'budget', name: 'Budget', icon: PieChart },
+                        { id: 'assets', name: 'Assets', icon: Wallet },
+                    ].map((item) => {
+                        const Icon = item.icon;
+                        const isActive = activeTab === item.id;
+                        return (
+                            <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => selectTab(item.id)}
+                                className={`flex flex-col items-center justify-center py-1.5 text-[11px] font-medium transition-colors ${
+                                    isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-500 dark:text-stone-400'
+                                }`}
+                            >
+                                <Icon className="h-5 w-5 mb-0.5" />
+                                <span>{item.name}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+                <button
+                    type="button"
+                    onClick={() => setIsMoreMenuOpen(true)}
+                    aria-label="More navigation options"
+                    className="absolute right-2 -top-11 px-3 py-1.5 rounded-full bg-white dark:bg-[#161A18] border border-stone-200 dark:border-stone-700 shadow-md flex items-center gap-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200"
+                >
+                    <Menu className="h-3.5 w-3.5" />
+                    <span>More</span>
+                </button>
+            </nav>
+
+            <div className="hidden lg:block">
+                <Footer />
+            </div>
         </div>
     );
 }

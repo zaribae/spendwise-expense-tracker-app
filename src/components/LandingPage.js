@@ -1,69 +1,100 @@
 // src/components/LandingPage.js
+import { BarChart3, Moon, ShieldCheck, Sparkles, Sun } from 'lucide-react';
+import { useTheme } from '../hooks/useTheme';
 import Footer from './Footer';
 
-const Feature = ({ icon, title, children }) => (
-    <div className="flex items-start space-x-4">
-        <div className="flex-shrink-0 h-12 w-12 flex items-center justify-center bg-blue-100 text-blue-600 rounded-lg">
-            {icon}
+const Feature = ({ icon: Icon, title, children }) => (
+    <div className="flex items-start gap-4">
+        <div className="flex-shrink-0 h-11 w-11 flex items-center justify-center bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-400 rounded-xl">
+            <Icon className="h-5 w-5" />
         </div>
         <div>
-            <h3 className="text-lg font-semibold text-slate-800">{title}</h3>
-            <p className="mt-1 text-gray-600">{children}</p>
+            <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">{title}</h3>
+            <p className="mt-1 text-sm text-stone-600 dark:text-stone-400 leading-relaxed">{children}</p>
         </div>
     </div>
 );
 
 export default function LandingPage({ children }) {
+    const { isDark, toggleTheme } = useTheme();
+
     return (
-        <div className="bg-gray-50 min-h-screen flex flex-col">
-            <header className="py-6 bg-white shadow-sm sticky top-0 backdrop-blur-sm">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <img
-                        src="/images/logo.PNG"
-                        alt="DompetHub Logo"
-                        className="h-16 w-auto object-contain"
-                    />
+        <div className="bg-[#F8F7F4] dark:bg-[#0E1110] min-h-screen flex flex-col transition-colors">
+            <header className="py-4 bg-[#F8F7F4]/85 dark:bg-[#0E1110]/85 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800 sticky top-0 z-30">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+                    <div className="dark:bg-white/95 dark:px-2.5 dark:py-1 dark:rounded-xl transition-colors">
+                        <img
+                            src="/images/logo.PNG"
+                            alt="DompetHub Logo"
+                            className="h-11 w-auto object-contain"
+                        />
+                    </div>
+                    <button
+                        type="button"
+                        onClick={toggleTheme}
+                        aria-label="Toggle dark mode"
+                        className="p-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#161A18] text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors shadow-sm"
+                    >
+                        {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-stone-700" />}
+                    </button>
                 </div>
             </header>
+
             <main className="flex-grow">
-                <div className="max-w-7xl mx-auto py-16 px-4 sm:px-6 lg:px-8">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
-                        <div className="space-y-12">
+                <div className="max-w-7xl mx-auto py-12 lg:py-16 px-4 sm:px-6 lg:px-8">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+                        <div className="lg:col-span-7 space-y-10">
                             <div>
-                                <h1 className="text-4xl font-extrabold text-slate-900 sm:text-5xl">
-                                    Track your spending, the <span className="text-blue-500">smart</span> way.
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 mb-5">
+                                    <Sparkles className="h-3.5 w-3.5" />
+                                    AI-Powered Personal Finance
+                                </span>
+                                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-stone-900 dark:text-stone-50 tracking-tight leading-[1.1]">
+                                    Track your spending, the{' '}
+                                    <span className="font-display italic font-normal text-emerald-700 dark:text-emerald-400">
+                                        smart
+                                    </span>{' '}
+                                    way.
                                 </h1>
-                                <p className="mt-4 text-xl text-gray-600">
+                                <p className="mt-5 text-lg text-stone-600 dark:text-stone-400 max-w-xl leading-relaxed">
                                     DompetHub uses AI to make logging your expenses and income as simple as sending a message. Get clear insights into your financial life.
                                 </p>
                             </div>
-                            <div className="space-y-8">
-                                <Feature
-                                    icon={<svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" /></svg>}
-                                    title="AI-Powered Entry"
-                                >
-                                    Just type "beli kopi 15k" or "gaji bulanan 5jt", and our AI will handle the rest. No more tedious forms.
+
+                            {/* Compact Visual AI Entry Preview */}
+                            <div className="bg-white dark:bg-[#161A18] border border-stone-200/90 dark:border-stone-800 rounded-2xl p-4 shadow-sm max-w-lg">
+                                <div className="flex items-center justify-between text-xs text-stone-400 dark:text-stone-500 mb-2">
+                                    <span className="font-semibold uppercase tracking-wider">Contoh Input AI</span>
+                                    <span>Otomatis terkategori</span>
+                                </div>
+                                <div className="flex items-center justify-between gap-3 bg-stone-50 dark:bg-[#0E1110] rounded-xl px-3.5 py-2.5 border border-stone-200/70 dark:border-stone-800">
+                                    <span className="text-sm font-medium text-stone-700 dark:text-stone-200">&ldquo;beli kopi 15k&rdquo;</span>
+                                    <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 tabular-nums">
+                                        Food &bull; Rp15.000
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="space-y-6">
+                                <Feature icon={Sparkles} title="AI-Powered Entry">
+                                    Just type &ldquo;beli kopi 15k&rdquo; or &ldquo;gaji bulanan 5jt&rdquo;, and our AI will handle the rest. No more tedious forms.
                                 </Feature>
-                                <Feature
-                                    icon={<svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>}
-                                    title="Visual Dashboards"
-                                >
+                                <Feature icon={BarChart3} title="Visual Dashboards">
                                     Understand your spending habits with clear monthly and daily charts. See where your money is going at a glance.
                                 </Feature>
-                                <Feature
-                                    icon={<svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>}
-                                    title="Secure & Private"
-                                >
+                                <Feature icon={ShieldCheck} title="Secure & Private">
                                     Your financial data is yours alone. With secure cloud storage and private accounts, your information is always safe.
                                 </Feature>
                             </div>
                         </div>
-                        <div>
+
+                        <div className="lg:col-span-5">
                             {children}
                         </div>
                     </div>
                 </div>
             </main>
+
             <Footer />
         </div>
     );
