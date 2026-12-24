@@ -2,18 +2,13 @@
 import { confirmSignUp, signIn, signUp } from 'aws-amplify/auth';
 import { useState } from 'react';
 import Swal from 'sweetalert2';
+import Logo from './Logo';
 
 function AuthCard({ title, subtitle, children }) {
     return (
         <div className="bg-white dark:bg-[#161A18] shadow-xl shadow-stone-200/60 dark:shadow-none rounded-3xl p-7 sm:p-8 border border-stone-200/80 dark:border-stone-800">
             <div className="mb-6 flex justify-center">
-                <div className="dark:bg-white/95 dark:px-3 dark:py-1 dark:rounded-xl">
-                    <img
-                        src="/images/logo.PNG"
-                        alt="DompetHub Logo"
-                        className="h-12 w-auto object-contain"
-                    />
-                </div>
+                <Logo />
             </div>
             <h2 className="text-2xl font-bold text-center text-stone-900 dark:text-stone-100">{title}</h2>
             {subtitle && (

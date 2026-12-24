@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useTheme } from '../hooks/useTheme';
 import { formatIDR, getCategoryMeta, parseQuickPreview } from '../utils/categories';
 import Footer from './Footer';
+import Logo from './Logo';
 
 const Feature = ({ icon: Icon, title, children }) => (
     <div className="flex items-start gap-4">
@@ -41,13 +42,7 @@ export default function LandingPage({ children }) {
         <div className="bg-[#F8F7F4] dark:bg-[#0E1110] min-h-screen flex flex-col transition-colors">
             <header className="py-4 bg-[#F8F7F4]/85 dark:bg-[#0E1110]/85 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800 sticky top-0 z-30">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-                    <div className="dark:bg-white/95 dark:px-2.5 dark:py-1 dark:rounded-xl transition-colors">
-                        <img
-                            src="/images/logo.PNG"
-                            alt="DompetHub Logo"
-                            className="h-11 w-auto object-contain"
-                        />
-                    </div>
+                    <Logo />
                     <button
                         type="button"
                         onClick={toggleTheme}

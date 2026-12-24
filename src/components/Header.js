@@ -1,6 +1,7 @@
 // src/components/Header.js
 import { LogOut, Moon, Sparkles, Sun } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
+import Logo from './Logo';
 
 export default function Header({ user, onSignOut, onOpenQuickAdd }) {
     const { isDark, toggleTheme } = useTheme();
@@ -10,13 +11,7 @@ export default function Header({ user, onSignOut, onOpenQuickAdd }) {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex justify-between items-center h-16">
                     <div className="flex items-center gap-3">
-                        <div className="dark:bg-white/95 dark:px-2.5 dark:py-1 dark:rounded-xl transition-colors">
-                            <img
-                                src="/images/logo.PNG"
-                                alt="DompetHub Logo"
-                                className="h-10 sm:h-11 w-auto object-contain"
-                            />
-                        </div>
+                        <Logo />
                     </div>
 
                     <div className="flex items-center gap-2 sm:gap-3">
