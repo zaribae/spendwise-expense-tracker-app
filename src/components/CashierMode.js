@@ -25,19 +25,11 @@ export default function CashierMode({ onApiCall }) {
         }
     }, [view, fetchActiveShift]);
 
-    const handleStartShift = async () => {
-        const { value: startingCash } = await Swal.fire({
-            title: 'Mulai Sesi Baru',
-            input: 'number',
-            inputLabel: 'Modal Awal (Rp)',
-            showCancelButton: true,
-            confirmButtonText: 'Mulai',
-            confirmButtonColor: '#047857'
-        });
-        if (startingCash) {
-            await onApiCall('POST', '/shifts', { startingCash: parseFloat(startingCash) });
-            fetchActiveShift();
-        }
+    const handleStartShift = async (startingCashValue) => {
+        const parsed = parseFloat(startingCashValue);
+        if (Number.isNaN(parsed) || parsed < 0) return;
+        await onApiCall('POST', '/shifts', { startingCash: parsed });
+        fetchActiveShift();
     };
 
     return (
@@ -80,24 +72,44 @@ export default function CashierMode({ onApiCall }) {
     );
 }
 
-const StartShiftScreen = ({ onStart }) => (
-    <div className="text-center bg-white dark:bg-[#161A18] p-10 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800 flex flex-col items-center">
-        <div className="h-14 w-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mb-4">
-            <Store className="h-7 w-7" />
+const StartShiftScreen = ({ onStart }) => {
+    const [startingCash, setStartingCash] = useState('');
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!startingCash) return;
+        onStart(startingCash);
+    };
+
+    return (
+        <div className="text-center bg-white dark:bg-[#161A18] p-8 sm:p-10 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800 flex flex-col items-center">
+            <div className="h-14 w-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mb-4">
+                <Store className="h-7 w-7" />
+            </div>
+            <h2 className="text-2xl font-bold text-stone-900 dark:text-stone-100">Tidak Ada Sesi Aktif</h2>
+            <p className="text-stone-500 dark:text-stone-400 mt-2 mb-6 max-w-sm text-sm">
+                Masukkan modal awal di laci kasir untuk memulai sesi pencatatan baru.
+            </p>
+            <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2.5 w-full max-w-md">
+                <input
+                    type="number"
+                    min="0"
+                    value={startingCash}
+                    onChange={(e) => setStartingCash(e.target.value)}
+                    placeholder="Modal Awal (Rp), misal: 500000"
+                    className="flex-1 px-4 py-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-stone-900 dark:text-stone-100 tabular-nums focus:ring-2 focus:ring-emerald-600 outline-none"
+                    required
+                />
+                <button
+                    type="submit"
+                    className="px-6 py-3 bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white font-bold rounded-xl transition-colors shadow-sm whitespace-nowrap"
+                >
+                    Mulai Sesi Baru
+                </button>
+            </form>
         </div>
-        <h2 className="text-2xl font-bold text-stone-900 dark:text-stone-100">Tidak Ada Sesi Aktif</h2>
-        <p className="text-stone-500 dark:text-stone-400 mt-2 mb-6 max-w-sm text-sm">
-            Mulai sesi baru untuk mulai mencatat transaksi kasir dan rekonsiliasi laci uang.
-        </p>
-        <button
-            type="button"
-            onClick={onStart}
-            className="px-6 py-3 bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white font-bold rounded-xl transition-colors shadow-sm"
-        >
-            Mulai Sesi Baru
-        </button>
-    </div>
-);
+    );
+};
 
 const ActiveShiftDashboard = ({ shift, onApiCall, onRefresh }) => {
     const [description, setDescription] = useState('');

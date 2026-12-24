@@ -7,6 +7,7 @@ import awsConfig from './config';
 import { SignInForm, SignUpForm } from './components/Auth';
 import Dashboard from './components/Dashboard';
 import LandingPage from './components/LandingPage';
+import { ToastProvider } from './components/Toast';
 import { ThemeProvider } from './hooks/useTheme';
 
 Amplify.configure(awsConfig);
@@ -59,7 +60,9 @@ function AppContent() {
 export default function App() {
   return (
     <ThemeProvider>
-      <AppContent />
+      <ToastProvider>
+        <AppContent />
+      </ToastProvider>
     </ThemeProvider>
   );
 }

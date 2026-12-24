@@ -1,6 +1,7 @@
 // src/components/TransactionHistory.js
 import { Pencil, Search, Trash2 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { getCategoryMeta } from '../utils/categories';
 import TransactionModal from './TransactionModal';
 
 const formatIDR = (value) => `Rp${new Intl.NumberFormat('id-ID').format(value)}`;
@@ -163,12 +164,16 @@ export default function TransactionHistory({ transactions, onUpdate, onDelete })
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-stone-100 dark:divide-stone-800/80">
-                            {paginatedTransactions.length > 0 ? paginatedTransactions.map(t => (
+                            {paginatedTransactions.length > 0 ? paginatedTransactions.map(t => {
+                                const meta = getCategoryMeta(t.category, t.type);
+                                const Icon = meta.icon;
+                                return (
                                 <tr key={t.transactionId} className="hover:bg-stone-50/80 dark:hover:bg-[#0E1110]/60 transition-colors">
                                     <td className="px-4 py-3.5 whitespace-nowrap text-sm text-stone-500 dark:text-stone-400 tabular-nums">{t.date}</td>
                                     <td className="px-4 py-3.5 whitespace-nowrap text-sm font-semibold text-stone-900 dark:text-stone-100">{t.description}</td>
                                     <td className="px-4 py-3.5 whitespace-nowrap text-xs">
-                                        <span className="px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-medium">
+                                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium ${meta.bg}`}>
+                                            <Icon className="h-3.5 w-3.5" />
                                             {t.category}
                                         </span>
                                     </td>
@@ -196,7 +201,8 @@ export default function TransactionHistory({ transactions, onUpdate, onDelete })
                                         </div>
                                     </td>
                                 </tr>
-                            )) : (
+                                );
+                            }) : (
                                 <tr>
                                     <td colSpan="5" className="text-center py-10 text-stone-500 dark:text-stone-400 text-sm">
                                         No transactions found.

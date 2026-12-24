@@ -18,7 +18,6 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import Swal from 'sweetalert2';
 
-import AddTransactionForm from './AddTransactionForm';
 import AIChat from './AIChat';
 import AssetManager from './AssetManager';
 import BudgetManager from './BudgetManager';
@@ -27,7 +26,9 @@ import CashierMode from './CashierMode';
 import { MonthlyStats } from './Charts';
 import Footer from './Footer';
 import Header from './Header';
-import MonthlySummary from './MonthlySummary';
+import OverviewCockpit from './OverviewCockpit';
+import QuickAddPalette from './QuickAddPalette';
+import { useToast } from './Toast';
 import TransactionHistory from './TransactionHistory';
 import TransactionList from './TransactionList';
 import UserProfile from './UserProfile';
@@ -59,6 +60,7 @@ const NAV_GROUPS = [
 ];
 
 export default function Dashboard({ user }) {
+    const { showToast } = useToast();
     const [transactions, setTransactions] = useState([]);
     const [budgets, setBudgets] = useState([]);
     const [assets, setAssets] = useState([]);
@@ -66,16 +68,28 @@ export default function Dashboard({ user }) {
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('overview');
     const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+    const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
 
     const [chatMessages, setChatMessages] = useState([
         { role: 'assistant', content: 'Hello! I am your AI Financial Advisor. Ask me anything about your spending!' }
     ]);
 
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                setIsQuickAddOpen((prev) => !prev);
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, []);
+
     const handleSignOut = async () => {
         try {
             await signOut();
-            Swal.fire({ icon: 'success', title: 'Signed Out', timer: 2000, showConfirmButton: false })
-                .then(() => window.location.reload());
+            showToast('Signed out');
+            window.location.reload();
         } catch (error) {
             console.error('Error signing out: ', error);
         }
@@ -121,9 +135,9 @@ export default function Dashboard({ user }) {
             const authToken = await getAuthToken();
             await post({ apiName: 'ExpenseTrackerAPI', path: '/transactions', options: { headers: { Authorization: authToken }, body: transactionData } }).response;
             fetchData();
-            Swal.fire('Added!', 'Your transaction has been added.', 'success');
+            showToast('Transaksi berhasil ditambahkan.');
         } catch (error) {
-            Swal.fire('Error!', 'Could not add transaction.', 'error');
+            showToast('Gagal menambahkan transaksi.', 'error');
         }
     };
 
@@ -132,9 +146,9 @@ export default function Dashboard({ user }) {
             const authToken = await getAuthToken();
             await put({ apiName: 'ExpenseTrackerAPI', path: `/transactions/${transactionId}`, options: { headers: { Authorization: authToken }, body: transactionData } }).response;
             fetchData();
-            Swal.fire('Updated!', 'Your transaction has been updated.', 'success');
+            showToast('Transaksi berhasil diperbarui.');
         } catch (error) {
-            Swal.fire('Error!', 'Could not update transaction.', 'error');
+            showToast('Gagal memperbarui transaksi.', 'error');
         }
     };
 
@@ -153,9 +167,9 @@ export default function Dashboard({ user }) {
                     const authToken = await getAuthToken();
                     await del({ apiName: 'ExpenseTrackerAPI', path: `/transactions/${transactionId}`, options: { headers: { Authorization: authToken } } }).response;
                     fetchData();
-                    Swal.fire('Deleted!', 'Your transaction has been deleted.', 'success');
+                    showToast('Transaksi dihapus.');
                 } catch (error) {
-                    Swal.fire('Error!', 'Could not delete transaction.', 'error');
+                    showToast('Gagal menghapus transaksi.', 'error');
                 }
             }
         });
@@ -170,10 +184,10 @@ export default function Dashboard({ user }) {
                 options: { headers: { Authorization: authToken }, body: budgetData }
             }).response;
             fetchData();
-            Swal.fire('Budget Saved!', '', 'success');
+            showToast('Budget berhasil disimpan.');
         } catch (error) {
             console.error("Error setting budget:", error);
-            Swal.fire('Error!', 'Could not save budget.', 'error');
+            showToast('Gagal menyimpan budget.', 'error');
         }
     };
 
@@ -186,10 +200,10 @@ export default function Dashboard({ user }) {
                 }
             });
             fetchData();
-            Swal.fire('Settings Saved!', 'Your budget cycle has been updated.', 'success');
+            showToast('Siklus budget berhasil diperbarui.');
         } catch (error) {
             console.error("Error updating settings:", error);
-            Swal.fire('Error!', 'Could not save settings.', 'error');
+            showToast('Gagal menyimpan pengaturan.', 'error');
         }
     };
 
@@ -202,10 +216,10 @@ export default function Dashboard({ user }) {
                 options: { headers: { Authorization: authToken } }
             }).response;
             fetchData();
-            Swal.fire('Budget Reset!', 'The budget for this category has been unset.', 'success');
+            showToast('Budget di-reset.');
         } catch (error) {
             console.error("Error deleting budget:", error);
-            Swal.fire('Error!', 'Could not reset budget.', 'error');
+            showToast('Gagal me-reset budget.', 'error');
         }
     };
 
@@ -224,7 +238,7 @@ export default function Dashboard({ user }) {
             return response.body.json();
         } catch (error) {
             console.error(`API call failed for ${method} ${path}:`, error);
-            Swal.fire('API Error', 'An error occurred while communicating with the server.', 'error');
+            showToast('Terjadi kesalahan saat menghubungi server.', 'error');
             throw error;
         }
     };
@@ -234,9 +248,9 @@ export default function Dashboard({ user }) {
             const authToken = await getAuthToken();
             await post({ apiName: 'ExpenseTrackerAPI', path: '/assets', options: { headers: { Authorization: authToken }, body: data } }).response;
             fetchData();
-            Swal.fire('Success', 'Asset added successfully!', 'success');
+            showToast('Aset berhasil ditambahkan.');
         } catch (e) {
-            Swal.fire('Error', 'Failed to add asset', 'error');
+            showToast('Gagal menambahkan aset.', 'error');
         }
     };
 
@@ -245,9 +259,9 @@ export default function Dashboard({ user }) {
             const authToken = await getAuthToken();
             await put({ apiName: 'ExpenseTrackerAPI', path: `/assets/${id}`, options: { headers: { Authorization: authToken }, body: data } }).response;
             fetchData();
-            Swal.fire('Success', 'Asset updated!', 'success');
+            showToast('Aset diperbarui.');
         } catch (e) {
-            Swal.fire('Error', 'Failed to update asset', 'error');
+            showToast('Gagal memperbarui aset.', 'error');
         }
     };
 
@@ -256,9 +270,9 @@ export default function Dashboard({ user }) {
             const authToken = await getAuthToken();
             await del({ apiName: 'ExpenseTrackerAPI', path: `/assets/${id}`, options: { headers: { Authorization: authToken } } }).response;
             fetchData();
-            Swal.fire('Deleted', 'Asset removed', 'success');
+            showToast('Aset dihapus.');
         } catch (e) {
-            Swal.fire('Error', 'Failed to delete asset', 'error');
+            showToast('Gagal menghapus aset.', 'error');
         }
     };
 
@@ -267,15 +281,16 @@ export default function Dashboard({ user }) {
         setIsMoreMenuOpen(false);
     };
 
-    const handleQuickAdd = () => {
-        setActiveTab('overview');
-        setIsMoreMenuOpen(false);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
-
     return (
         <div className="bg-[#F8F7F4] dark:bg-[#0E1110] min-h-screen flex flex-col transition-colors">
-            <Header user={user} onSignOut={handleSignOut} />
+            <Header user={user} onSignOut={handleSignOut} onOpenQuickAdd={() => setIsQuickAddOpen(true)} />
+
+            <QuickAddPalette
+                isOpen={isQuickAddOpen}
+                onClose={() => setIsQuickAddOpen(false)}
+                assets={assets}
+                onTransactionAdded={fetchData}
+            />
 
             <div className="max-w-7xl w-full mx-auto flex-grow px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:pb-10">
                 <div className="flex flex-col lg:flex-row gap-8">
@@ -317,33 +332,15 @@ export default function Dashboard({ user }) {
                     <main className="flex-1 min-w-0">
                         {activeTab === 'overview' && (
                             <div className="space-y-6 animate-fade-in">
-                                <AddTransactionForm onTransactionAdded={fetchData} />
-
-                                <MonthlySummary stats={stats} />
-
-                                {/* Editorial Telegram Banner */}
-                                <div className="bg-white dark:bg-[#161A18] border border-stone-200/80 dark:border-stone-800 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
-                                    <div className="flex items-center gap-4">
-                                        <div className="h-11 w-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-800/60 flex items-center justify-center shrink-0">
-                                            <Send className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
-                                        </div>
-                                        <div>
-                                            <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">
-                                                DompetHub Telegram Bot
-                                            </h3>
-                                            <p className="text-sm text-stone-500 dark:text-stone-400 mt-0.5">
-                                                Catat transaksi & tanya AI Advisor langsung dari chat Telegram Anda.
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => selectTab('profile')}
-                                        className="px-4 py-2 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:bg-stone-800 dark:hover:bg-white text-sm font-semibold whitespace-nowrap transition-colors"
-                                    >
-                                        Connect Now
-                                    </button>
-                                </div>
+                                <OverviewCockpit
+                                    stats={stats}
+                                    assets={assets}
+                                    budgets={budgets}
+                                    transactions={transactions}
+                                    user={user}
+                                    onOpenQuickAdd={() => setIsQuickAddOpen(true)}
+                                    onNavigate={selectTab}
+                                />
 
                                 <div className="bg-white dark:bg-[#161A18] p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800">
                                     <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100 mb-4">Financial Charts</h2>
@@ -362,6 +359,30 @@ export default function Dashboard({ user }) {
                                     onUpdate={handleUpdateTransaction}
                                     onDelete={handleDeleteTransaction}
                                 />
+
+                                {/* Editorial Telegram Banner */}
+                                <div className="bg-white dark:bg-[#161A18] border border-stone-200/80 dark:border-stone-800 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+                                    <div className="flex items-center gap-4">
+                                        <div className="h-11 w-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-800/60 flex items-center justify-center shrink-0">
+                                            <Send className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">
+                                                DompetHub Telegram Bot
+                                            </h3>
+                                            <p className="text-sm text-stone-500 dark:text-stone-400 mt-0.5">
+                                                Catat transaksi &amp; tanya AI Advisor langsung dari chat Telegram Anda.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => selectTab('profile')}
+                                        className="px-4 py-2 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:bg-stone-800 dark:hover:bg-white text-sm font-semibold whitespace-nowrap transition-colors"
+                                    >
+                                        Connect Now
+                                    </button>
+                                </div>
                             </div>
                         )}
                         {activeTab === 'cashier' && <CashierMode onApiCall={handleApiCall} />}
@@ -481,7 +502,7 @@ export default function Dashboard({ user }) {
                     <div className="flex justify-center">
                         <button
                             type="button"
-                            onClick={handleQuickAdd}
+                            onClick={() => setIsQuickAddOpen(true)}
                             aria-label="Quick Add Transaction"
                             className="h-11 w-11 -mt-4 rounded-2xl bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white shadow-lg flex items-center justify-center transition-transform active:scale-95"
                         >

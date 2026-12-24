@@ -1,5 +1,5 @@
 // src/components/BudgetManager.js
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
 
@@ -8,6 +8,8 @@ const formatIDR = (value) => `Rp${new Intl.NumberFormat('id-ID').format(value)}`
 
 export default function BudgetManager({ budgets, transactions, onSetBudget, onDeleteBudget, user }) {
     const [currentDate, setCurrentDate] = useState(new Date());
+    const [editingCategory, setEditingCategory] = useState(null);
+    const [editAmount, setEditAmount] = useState('');
 
     const payday = parseInt(user['custom:payday'] || '1', 10);
 
@@ -47,32 +49,34 @@ export default function BudgetManager({ budgets, transactions, onSetBudget, onDe
     }, [transactions, cycleStartDate, cycleEndDate]);
 
     const handlePrevCycle = () => {
+        setEditingCategory(null);
         setCurrentDate(d => new Date(d.getFullYear(), d.getMonth() - 1, d.getDate()));
     };
 
     const handleNextCycle = () => {
+        setEditingCategory(null);
         setCurrentDate(d => new Date(d.getFullYear(), d.getMonth() + 1, d.getDate()));
     };
 
-    const handleSetBudget = (category) => {
-        Swal.fire({
-            title: `Set Budget for ${category}`,
-            input: 'number',
-            inputLabel: `Amount in IDR for cycle starting ${cycleStartDate.toLocaleDateString()}`,
-            inputValue: budgets.find(b => b.monthCategory === `${cycleMonthString}-${category}`)?.amount || '',
-            showCancelButton: true,
-            confirmButtonText: 'Save',
-            confirmButtonColor: '#047857',
-            inputValidator: (value) => !value || value < 0 ? 'Please enter a valid amount' : null
-        }).then((result) => {
-            if (result.isConfirmed) {
-                onSetBudget({
-                    month: cycleMonthString,
-                    category: category,
-                    amount: parseFloat(result.value)
-                });
-            }
+    const startEditing = (category, currentAmount) => {
+        setEditingCategory(category);
+        setEditAmount(currentAmount ? String(currentAmount) : '');
+    };
+
+    const cancelEditing = () => {
+        setEditingCategory(null);
+        setEditAmount('');
+    };
+
+    const saveInlineBudget = (category) => {
+        const parsed = parseFloat(editAmount);
+        if (Number.isNaN(parsed) || parsed < 0) return;
+        onSetBudget({
+            month: cycleMonthString,
+            category,
+            amount: parsed,
         });
+        cancelEditing();
     };
 
     const handleResetBudget = (category) => {
@@ -136,6 +140,7 @@ export default function BudgetManager({ budgets, transactions, onSetBudget, onDe
                     const rawPercentage = budget && budget.amount > 0 ? (spent / budget.amount) * 100 : 0;
                     const percentage = Math.min(rawPercentage, 100);
                     const remaining = budget ? budget.amount - spent : 0;
+                    const isEditing = editingCategory === category;
 
                     let progressBarColor = 'bg-emerald-600 dark:bg-emerald-500';
                     if (rawPercentage > 75) progressBarColor = 'bg-amber-500';
@@ -173,31 +178,65 @@ export default function BudgetManager({ budgets, transactions, onSetBudget, onDe
                                 />
                             </div>
 
-                            <div className="flex justify-between items-center text-xs">
-                                <span className={`font-medium tabular-nums ${remaining < 0 ? 'text-[#C85A32] dark:text-[#F08C69] font-semibold' : 'text-stone-500 dark:text-stone-400'}`}>
-                                    {budget
-                                        ? (remaining < 0 ? `Overspent ${formatIDR(Math.abs(remaining))}` : `${formatIDR(remaining)} left`)
-                                        : 'No budget limit set'}
-                                </span>
-                                <div className="flex items-center gap-3">
+                            {isEditing ? (
+                                <div className="flex items-center gap-2 pt-1">
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        autoFocus
+                                        value={editAmount}
+                                        onChange={(e) => setEditAmount(e.target.value)}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter') saveInlineBudget(category);
+                                            if (e.key === 'Escape') cancelEditing();
+                                        }}
+                                        placeholder="Limit Rp..."
+                                        className="flex-1 px-3 py-1.5 text-sm rounded-xl border border-emerald-500 bg-white dark:bg-[#161A18] text-stone-900 dark:text-stone-100 tabular-nums outline-none"
+                                    />
                                     <button
                                         type="button"
-                                        onClick={() => handleSetBudget(category)}
-                                        className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                                        onClick={() => saveInlineBudget(category)}
+                                        aria-label="Save budget"
+                                        className="p-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white"
                                     >
-                                        {budget ? 'Edit' : 'Set Budget'}
+                                        <Check className="h-4 w-4" />
                                     </button>
-                                    {budget && (
+                                    <button
+                                        type="button"
+                                        onClick={cancelEditing}
+                                        aria-label="Cancel budget edit"
+                                        className="p-1.5 rounded-lg bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-300"
+                                    >
+                                        <X className="h-4 w-4" />
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="flex justify-between items-center text-xs">
+                                    <span className={`font-medium tabular-nums ${remaining < 0 ? 'text-[#C85A32] dark:text-[#F08C69] font-semibold' : 'text-stone-500 dark:text-stone-400'}`}>
+                                        {budget
+                                            ? (remaining < 0 ? `Overspent ${formatIDR(Math.abs(remaining))}` : `${formatIDR(remaining)} left`)
+                                            : 'No budget limit set'}
+                                    </span>
+                                    <div className="flex items-center gap-3">
                                         <button
                                             type="button"
-                                            onClick={() => handleResetBudget(category)}
-                                            className="font-semibold text-[#C85A32] dark:text-[#F08C69] hover:underline"
+                                            onClick={() => startEditing(category, budget?.amount)}
+                                            className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
                                         >
-                                            Reset
+                                            {budget ? 'Edit' : 'Set Budget'}
                                         </button>
-                                    )}
+                                        {budget && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleResetBudget(category)}
+                                                className="font-semibold text-[#C85A32] dark:text-[#F08C69] hover:underline"
+                                            >
+                                                Reset
+                                            </button>
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
+                            )}
                         </div>
                     );
                 })}

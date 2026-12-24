@@ -1,8 +1,8 @@
 // src/components/Header.js
-import { LogOut, Moon, Sun } from 'lucide-react';
+import { LogOut, Moon, Sparkles, Sun } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 
-export default function Header({ user, onSignOut }) {
+export default function Header({ user, onSignOut, onOpenQuickAdd }) {
     const { isDark, toggleTheme } = useTheme();
 
     return (
@@ -20,6 +20,18 @@ export default function Header({ user, onSignOut }) {
                     </div>
 
                     <div className="flex items-center gap-2 sm:gap-3">
+                        {onOpenQuickAdd && (
+                            <button
+                                type="button"
+                                onClick={onOpenQuickAdd}
+                                className="hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold transition-colors shadow-sm"
+                            >
+                                <Sparkles className="h-3.5 w-3.5" />
+                                <span>Catat AI</span>
+                                <kbd className="px-1.5 py-0.5 text-[10px] rounded bg-white/15 text-emerald-100">Ctrl+K</kbd>
+                            </button>
+                        )}
+
                         <button
                             type="button"
                             onClick={toggleTheme}
