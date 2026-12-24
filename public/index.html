@@ -1,37 +1,45 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 
 <head>
   <meta charset="utf-8" />
-  <link rel="icon" type="image/jpeg" href="./images/favicon-folder.jpg">
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#0F5132" />
+  <meta name="robots" content="index, follow" />
 
-  <title>DompetHub | Smart AI Financial Tracker</title>
+  <!-- Icons & Manifest -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.json" />
+
+  <title>DompetHub | Smart AI Personal Finance Tracker</title>
   <meta name="description"
-    content="DompetHub is a smart financial tracker that uses AI to log expenses from plain text. Get clear insights, manage budgets, and take control of your finances." />
+    content="DompetHub adalah aplikasi pencatat keuangan pribadi berbasis AI. Catat pengeluaran & pemasukan dari teks natural, atur budget siklus gajian, lacak net worth aset, dan terhubung ke Telegram Bot." />
   <meta name="keywords"
-    content="dompethub, expense tracker, financial hub, financial tracker, budget app, budgeting app, ai finance, pelacak pengeluaran, aplikasi keuangan" />
+    content="dompethub, expense tracker, personal finance tracker, aplikasi keuangan ai, catat pengeluaran, budgeting app, net worth tracker, pelacak keuangan" />
   <meta name="author" content="Ahmad Azhari" />
-  <link rel="canonical" href="https:///" />
+  <link rel="canonical" href="https://dompethub.tech/" />
 
   <meta property="og:site_name" content="DompetHub" />
+  <meta property="og:locale" content="id_ID" />
 
   <!-- Open Graph / Facebook Meta Tags -->
-  <meta property="og:title" content="DompetHub | Smart AI Financial Tracker" />
+  <meta property="og:title" content="DompetHub | Smart AI Personal Finance Tracker" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://dompethub.tech/" />
   <meta property="og:description"
-    content="Log expenses with AI, visualize your spending, and manage your budget effortlessly." />
-  <meta property="og:image" content="/images/favicon-folder.png" />
-
+    content="Catat pengeluaran dengan AI bahasa natural, pantau budget siklus gajian, lacak kekayaan bersih, dan tanya AI Financial Advisor." />
+  <meta property="og:image" content="https://dompethub.tech/images/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
 
   <!-- Twitter Meta Tags -->
-  <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="DompetHub | Smart AI Financial Tracker" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="DompetHub | Smart AI Personal Finance Tracker" />
   <meta name="twitter:description"
-    content="Log expenses with AI, visualize your spending, and manage your budget effortlessly." />
-  <meta name="twitter:image" content="/images/favicon-folder.png" />
+    content="Catat pengeluaran dengan AI bahasa natural, pantau budget siklus gajian, lacak kekayaan bersih, dan tanya AI Financial Advisor." />
+  <meta name="twitter:image" content="https://dompethub.tech/images/og-image.png" />
 
   <!-- Google Fonts: Plus Jakarta Sans, Instrument Serif, Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -67,27 +75,51 @@
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "WebSite",
-      "name": "DompetHub",
-      "url": "https://dompethub.tech/"
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://dompethub.tech/#website",
+          "name": "DompetHub",
+          "url": "https://dompethub.tech/",
+          "description": "Smart AI Personal Finance Tracker untuk mencatat pengeluaran, mengatur budget, dan melacak aset.",
+          "inLanguage": ["id", "en"]
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://dompethub.tech/#app",
+          "name": "DompetHub",
+          "url": "https://dompethub.tech/",
+          "image": "https://dompethub.tech/images/og-image.png",
+          "applicationCategory": "FinanceApplication",
+          "operatingSystem": "Web",
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "IDR"
+          },
+          "author": {
+            "@type": "Person",
+            "name": "Ahmad Azhari"
+          },
+          "featureList": [
+            "AI Natural Language Expense Entry",
+            "Payday-Cycle Budgeting",
+            "Net Worth & Asset Portfolio Tracking",
+            "Telegram Bot Sync",
+            "AI Financial Advisor"
+          ]
+        }
+      ]
     }
   </script>
 
 </head>
 
 <body>
-  <noscript>You need to enable JavaScript to run this app.</noscript>
+  <noscript>
+    DompetHub adalah aplikasi pencatat keuangan pribadi berbasis AI. Aktifkan JavaScript di browser Anda untuk menggunakan DompetHub.
+  </noscript>
   <div id="root"></div>
-  <!--
-      This HTML file is a template.
-      If you open it directly in the browser, you will see an empty page.
-
-      You can add webfonts, meta tags, or analytics to this file.
-      The build step will place the bundled scripts into the <body> tag.
-
-      To begin the development, run `npm start` or `yarn start`.
-      To create a production bundle, use `npm run build` or `yarn build`.
-    -->
 </body>
 
 </html>
