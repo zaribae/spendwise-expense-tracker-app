@@ -5,13 +5,19 @@ import {
     ArrowUpRight,
     Bitcoin,
     Building2,
-    Car, Coins,
+    Car,
+    Check,
+    Coins,
+    Eye,
+    EyeOff,
     Home,
     Landmark,
     LayoutGrid,
-    MoreVertical,
-    Package, Plus,
-    Smartphone, TrendingUp,
+    Package,
+    Pencil,
+    Plus,
+    Smartphone,
+    TrendingUp,
     Wallet,
     X
 } from 'lucide-react';
@@ -24,6 +30,9 @@ import AssetHistoryChart from './AssetHistory';
 const formatIDR = (value) => `Rp${new Intl.NumberFormat('id-ID').format(value)}`;
 const assetCategories = ['Cash', 'Bank', 'E-Wallet', 'Investment', 'Stock', 'Crypto', 'Property', 'Vehicle', 'Gold', 'Other'];
 const COLORS = ['#047857', '#0D9488', '#D97706', '#C85A32', '#6366F1', '#DB2777', '#65A30D', '#14B8A6', '#F59E0B', '#78716C'];
+
+const LIQUID_CATS = ['Cash', 'Bank', 'E-Wallet'];
+const INVEST_CATS = ['Investment', 'Stock', 'Crypto', 'Gold'];
 
 const getCategoryIcon = (category) => {
     switch (category) {
@@ -48,8 +57,37 @@ export default function AssetManager({ assets, onAdd, onUpdate, onDelete }) {
     const [netWorthHistory, setNetWorthHistory] = useState([]);
     const [isTrendLoading, setIsTrendLoading] = useState(false);
     const [activeFilter, setActiveFilter] = useState('Semua');
+    const [hideBalance, setHideBalance] = useState(false);
+    const [quickEditId, setQuickEditId] = useState(null);
+    const [quickEditAmount, setQuickEditAmount] = useState('');
+
+    const displayAmount = (val) => (hideBalance ? 'Rp ••••••' : formatIDR(val));
 
     const totalNetWorth = useMemo(() => assets.reduce((sum, a) => sum + Number(a.amount || 0), 0), [assets]);
+
+    const liquidityBuckets = useMemo(() => {
+        const buckets = [
+            { label: 'Uang Cair', hint: 'Cash, Bank, E-Wallet', total: 0, count: 0, accent: 'text-emerald-700 dark:text-emerald-400' },
+            { label: 'Investasi', hint: 'Saham, Crypto, Emas', total: 0, count: 0, accent: 'text-teal-700 dark:text-teal-400' },
+            { label: 'Aset Tetap', hint: 'Properti, Kendaraan', total: 0, count: 0, accent: 'text-amber-700 dark:text-amber-400' },
+        ];
+
+        assets.forEach((a) => {
+            const amt = Number(a.amount || 0);
+            if (LIQUID_CATS.includes(a.category)) {
+                buckets[0].total += amt;
+                buckets[0].count += 1;
+            } else if (INVEST_CATS.includes(a.category)) {
+                buckets[1].total += amt;
+                buckets[1].count += 1;
+            } else {
+                buckets[2].total += amt;
+                buckets[2].count += 1;
+            }
+        });
+
+        return buckets;
+    }, [assets]);
 
     useEffect(() => {
         const fetchTotalHistory = async () => {
@@ -181,7 +219,25 @@ export default function AssetManager({ assets, onAdd, onUpdate, onDelete }) {
         closeForm();
     };
 
+    const handleQuickSave = (e, asset) => {
+        e.stopPropagation();
+        const parsed = parseFloat(quickEditAmount);
+        if (Number.isNaN(parsed) || parsed < 0) return;
+        onUpdate(
+            {
+                name: asset.name,
+                category: asset.category,
+                description: asset.description || '',
+                amount: parsed,
+            },
+            asset.assetId
+        );
+        setQuickEditId(null);
+        setQuickEditAmount('');
+    };
+
     const handleAssetClick = (asset) => {
+        if (quickEditId === asset.assetId) return;
         setSelectedAsset(asset);
         setFormData({ name: asset.name, amount: asset.amount, category: asset.category, description: asset.description });
         setIsFormVisible(true);
@@ -222,61 +278,74 @@ export default function AssetManager({ assets, onAdd, onUpdate, onDelete }) {
         <div className="space-y-6 animate-fade-in">
             {/* Top Summary & Charts */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 bg-white dark:bg-[#161A18] rounded-3xl p-6 md:p-8 shadow-sm border border-stone-200/80 dark:border-stone-800 flex flex-col justify-between relative overflow-hidden">
+                <div className="lg:col-span-2 rounded-3xl p-6 md:p-8 shadow-lg bg-gradient-to-br from-[#0B3D2C] via-[#0F5132] to-[#0A2E21] text-white flex flex-col justify-between relative overflow-hidden">
+                    <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-400/10 blur-2xl pointer-events-none" />
+
                     <div className="flex flex-col sm:flex-row justify-between items-start gap-4 mb-6 relative z-10">
                         <div>
-                            <p className="text-xs font-bold text-stone-400 dark:text-stone-500 uppercase tracking-wider mb-1">Total Net Worth</p>
-                            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-stone-900 dark:text-stone-50 tracking-tight tabular-nums">
-                                {formatIDR(totalNetWorth)}
+                            <div className="flex items-center gap-2 mb-1">
+                                <p className="text-xs font-bold text-emerald-200/80 uppercase tracking-wider">Total Net Worth</p>
+                                <button
+                                    type="button"
+                                    onClick={() => setHideBalance((prev) => !prev)}
+                                    aria-label="Toggle balance visibility"
+                                    title={hideBalance ? 'Tampilkan Saldo' : 'Sembunyikan Saldo'}
+                                    className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-emerald-100 transition-colors"
+                                >
+                                    {hideBalance ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                                </button>
+                            </div>
+                            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white tracking-tight tabular-nums">
+                                {displayAmount(totalNetWorth)}
                             </h2>
 
                             {isTrendLoading ? (
-                                <div className="inline-flex items-center gap-2 mt-3 px-3 py-1 rounded-full text-xs font-semibold bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 animate-pulse">
-                                    <span className="w-3.5 h-3.5 border-2 border-stone-300 border-t-stone-500 rounded-full animate-spin" />
+                                <div className="inline-flex items-center gap-2 mt-3 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-emerald-100 animate-pulse">
+                                    <span className="w-3.5 h-3.5 border-2 border-emerald-200/40 border-t-white rounded-full animate-spin" />
                                     <span>Menghitung tren...</span>
                                 </div>
                             ) : trend && (
                                 <div className={`inline-flex items-center gap-1.5 mt-3 px-3 py-1 rounded-full text-xs font-semibold tabular-nums ${
                                     trend.isPositive
-                                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
-                                        : 'bg-orange-50 dark:bg-orange-950/60 text-[#C85A32] dark:text-[#F08C69]'
+                                        ? 'bg-emerald-400/20 text-emerald-100'
+                                        : 'bg-orange-400/25 text-orange-200'
                                 }`}>
                                     {trend.isPositive ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}
-                                    <span>{trend.isPositive ? '+' : ''}{formatIDR(trend.diff)} ({trend.percent.toFixed(1)}%)</span>
+                                    <span>{trend.isPositive ? '+' : ''}{hideBalance ? '••••' : formatIDR(trend.diff)} ({trend.percent.toFixed(1)}%)</span>
                                 </div>
                             )}
                         </div>
                         <button
                             type="button"
                             onClick={() => { setIsFormVisible(true); setSelectedAsset(null); setFormData({ name: '', amount: '', category: 'Cash', description: '' }); }}
-                            className="flex-shrink-0 px-5 py-2.5 bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-2 text-sm"
+                            className="flex-shrink-0 px-5 py-2.5 bg-white text-emerald-950 hover:bg-emerald-50 rounded-xl font-bold shadow-sm transition-all flex items-center gap-2 text-sm"
                         >
                             <Plus size={18} /> Tambah Aset
                         </button>
                     </div>
 
-                    <div className="h-40 w-full mt-2 -mx-2">
+                    <div className="h-40 w-full mt-2 -mx-2 relative z-10">
                         {netWorthHistory.length > 1 ? (
                             <ResponsiveContainer width="100%" height="100%">
                                 <AreaChart data={netWorthHistory} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
                                     <defs>
                                         <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="5%" stopColor="#10B981" stopOpacity={0.35} />
-                                            <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
+                                            <stop offset="5%" stopColor="#6EE7B7" stopOpacity={0.45} />
+                                            <stop offset="95%" stopColor="#6EE7B7" stopOpacity={0} />
                                         </linearGradient>
                                     </defs>
                                     <XAxis dataKey="date" hide />
                                     <YAxis domain={['auto', 'auto']} hide />
                                     <Tooltip
-                                        formatter={(value) => formatIDR(value)}
+                                        formatter={(value) => (hideBalance ? 'Rp ••••••' : formatIDR(value))}
                                         labelFormatter={(l) => l}
                                         contentStyle={tooltipStyle}
                                     />
-                                    <Area type="monotone" dataKey="totalAmount" stroke="#10B981" strokeWidth={2.5} fillOpacity={1} fill="url(#colorTotal)" />
+                                    <Area type="monotone" dataKey="totalAmount" stroke="#6EE7B7" strokeWidth={2.5} fillOpacity={1} fill="url(#colorTotal)" />
                                 </AreaChart>
                             </ResponsiveContainer>
                         ) : (
-                            <div className="h-full flex items-center justify-center text-stone-400 dark:text-stone-500 text-sm font-medium bg-stone-50/70 dark:bg-[#0E1110]/60 rounded-2xl border border-dashed border-stone-200 dark:border-stone-800 mx-2 px-4 text-center">
+                            <div className="h-full flex items-center justify-center text-emerald-100/70 text-sm font-medium bg-black/20 rounded-2xl border border-dashed border-white/15 mx-2 px-4 text-center">
                                 Grafik pertumbuhan akan muncul setelah ada pembaruan nilai aset bulan depan.
                             </div>
                         )}
@@ -305,7 +374,7 @@ export default function AssetManager({ assets, onAdd, onUpdate, onDelete }) {
                                         <Cell key={`cell-${index}`} fill={COLORS[assetCategories.indexOf(entry.name) % COLORS.length]} />
                                     ))}
                                 </Pie>
-                                <Tooltip formatter={(value) => formatIDR(value)} contentStyle={tooltipStyle} />
+                                <Tooltip formatter={(value) => (hideBalance ? 'Rp ••••••' : formatIDR(value))} contentStyle={tooltipStyle} />
                             </PieChart>
                         </ResponsiveContainer>
                         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
@@ -327,6 +396,30 @@ export default function AssetManager({ assets, onAdd, onUpdate, onDelete }) {
                         ))}
                     </div>
                 </div>
+            </div>
+
+            {/* Liquidity Breakdown Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {liquidityBuckets.map((bucket) => {
+                    const pct = totalNetWorth > 0 ? ((bucket.total / totalNetWorth) * 100).toFixed(0) : 0;
+                    return (
+                        <div key={bucket.label} className="bg-white dark:bg-[#161A18] p-4 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                                <p className="text-xs font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">{bucket.label}</p>
+                                <p className={`text-lg font-extrabold tabular-nums mt-1 ${bucket.accent}`}>
+                                    {displayAmount(bucket.total)}
+                                </p>
+                                <p className="text-[11px] text-stone-400 dark:text-stone-500 mt-0.5 truncate">{bucket.hint}</p>
+                            </div>
+                            <div className="text-right shrink-0">
+                                <span className="inline-block px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 text-xs font-bold text-stone-700 dark:text-stone-200 tabular-nums">
+                                    {pct}%
+                                </span>
+                                <p className="text-[11px] text-stone-400 dark:text-stone-500 mt-1">{bucket.count} akun</p>
+                            </div>
+                        </div>
+                    );
+                })}
             </div>
 
             {/* Bottom Asset List */}
@@ -354,14 +447,17 @@ export default function AssetManager({ assets, onAdd, onUpdate, onDelete }) {
                         const Icon = getCategoryIcon(asset.category);
                         const percentage = totalNetWorth > 0 ? ((asset.amount / totalNetWorth) * 100).toFixed(1) : 0;
                         const updateDate = new Date(asset.updatedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+                        const isQuickEditing = quickEditId === asset.assetId;
 
                         return (
                             <div
                                 key={asset.assetId}
                                 onClick={() => handleAssetClick(asset)}
-                                className="bg-white dark:bg-[#161A18] rounded-2xl p-5 border border-stone-200/80 dark:border-stone-800 shadow-sm hover:shadow-md hover:border-emerald-400 dark:hover:border-emerald-700 transition-all cursor-pointer group flex flex-col h-full relative"
+                                className="bg-white dark:bg-[#161A18] rounded-2xl p-5 border border-stone-200/80 dark:border-stone-800 shadow-sm hover:shadow-md hover:border-emerald-400 dark:hover:border-emerald-700 transition-all cursor-pointer group flex flex-col h-full relative overflow-hidden"
                             >
-                                <div className="flex justify-between items-start mb-4">
+                                <div className="absolute top-0 inset-x-0 h-1" style={{ backgroundColor: color }} />
+
+                                <div className="flex justify-between items-start mb-4 pt-1">
                                     <div className="flex items-center gap-3.5">
                                         <div className="p-3 rounded-xl text-white shadow-sm transition-transform group-hover:scale-105" style={{ backgroundColor: color }}>
                                             <Icon size={20} strokeWidth={2.2} />
@@ -373,15 +469,61 @@ export default function AssetManager({ assets, onAdd, onUpdate, onDelete }) {
                                             <span className="text-xs font-semibold text-stone-400 dark:text-stone-500">{asset.category}</span>
                                         </div>
                                     </div>
-                                    <span className="text-stone-300 dark:text-stone-600 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 p-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                        <MoreVertical size={18} />
-                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setQuickEditId(asset.assetId);
+                                            setQuickEditAmount(String(asset.amount));
+                                        }}
+                                        aria-label={`Quick update ${asset.name}`}
+                                        title="Update Saldo Cepat"
+                                        className="p-1.5 rounded-lg text-stone-400 hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-stone-100 dark:hover:bg-stone-800 sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                                    >
+                                        <Pencil size={15} />
+                                    </button>
                                 </div>
 
                                 <div className="mb-5 flex-grow">
-                                    <p className="text-2xl font-extrabold text-stone-900 dark:text-stone-50 tracking-tight tabular-nums">
-                                        {formatIDR(asset.amount)}
-                                    </p>
+                                    {isQuickEditing ? (
+                                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                autoFocus
+                                                value={quickEditAmount}
+                                                onChange={(e) => setQuickEditAmount(e.target.value)}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter') handleQuickSave(e, asset);
+                                                    if (e.key === 'Escape') setQuickEditId(null);
+                                                }}
+                                                className="flex-1 px-3 py-1.5 text-base font-bold rounded-xl border border-emerald-500 bg-stone-50 dark:bg-[#0E1110] text-stone-900 dark:text-stone-100 tabular-nums outline-none"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={(e) => handleQuickSave(e, asset)}
+                                                aria-label="Save quick balance"
+                                                className="p-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white"
+                                            >
+                                                <Check size={15} />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setQuickEditId(null);
+                                                }}
+                                                aria-label="Cancel quick balance"
+                                                className="p-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300"
+                                            >
+                                                <X size={15} />
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <p className="text-2xl font-extrabold text-stone-900 dark:text-stone-50 tracking-tight tabular-nums">
+                                            {displayAmount(asset.amount)}
+                                        </p>
+                                    )}
                                 </div>
 
                                 <div className="mt-auto">
