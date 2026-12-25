@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -93,10 +94,19 @@ Output ONLY 1 raw JSON object:
     req = urllib.request.Request(
         'https://api.groq.com/openai/v1/chat/completions',
         data=payload,
-        headers={'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json'},
+        headers={
+            'Authorization': f'Bearer {api_key}',
+            'Content-Type': 'application/json',
+            'User-Agent': 'DompetHub/1.0',
+        },
     )
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        res_data = json.loads(resp.read().decode('utf-8'))
+    try:
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            res_data = json.loads(resp.read().decode('utf-8'))
+    except urllib.error.HTTPError as http_err:
+        err_body = http_err.read().decode('utf-8', errors='replace')
+        print(f"Groq API HTTP {http_err.code}: {err_body}")
+        raise RuntimeError(f"Groq API HTTP {http_err.code}: {err_body[:300]}")
 
     parsed = json.loads(clean_json_content(res_data['choices'][0]['message']['content']))
     return {
