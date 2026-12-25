@@ -10,6 +10,7 @@ export default function OverviewCockpit({
     transactions = [],
     cycleConfig,
     onOpenQuickAdd,
+    onOpenRecap,
     onNavigate,
 }) {
     const summary = stats?.currentCycleSummary;
@@ -75,9 +76,21 @@ export default function OverviewCockpit({
                             </p>
                         )}
                     </div>
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 border border-white/15 text-emerald-100">
-                        Savings Rate: <span className="tabular-nums font-bold">{savingsRate}%</span>
-                    </span>
+                    <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 border border-white/15 text-emerald-100">
+                            Savings Rate: <span className="tabular-nums font-bold">{savingsRate}%</span>
+                        </span>
+                        {onOpenRecap && (
+                            <button
+                                type="button"
+                                onClick={onOpenRecap}
+                                className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-white/20 hover:bg-white/30 border border-white/20 text-white transition-colors"
+                            >
+                                <Sparkles className="h-3 w-3" />
+                                Recap
+                            </button>
+                        )}
+                    </div>
                 </div>
 
                 <div className="mb-6 relative z-10">

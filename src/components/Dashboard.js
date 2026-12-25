@@ -25,6 +25,7 @@ import BudgetManager from './BudgetManager';
 import CalendarView from './CalendarView';
 import CashierMode from './CashierMode';
 import { MonthlyStats } from './Charts';
+import CycleWrappedModal from './CycleWrappedModal';
 import Footer from './Footer';
 import Header from './Header';
 import OverviewCockpit from './OverviewCockpit';
@@ -70,6 +71,7 @@ export default function Dashboard({ user }) {
     const [activeTab, setActiveTab] = useState('overview');
     const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
     const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+    const [isRecapOpen, setIsRecapOpen] = useState(false);
     const [cycleConfig, setCycleConfig] = useState(() => parseCycleConfig(user['custom:payday']));
 
     const [chatMessages, setChatMessages] = useState([
@@ -297,6 +299,13 @@ export default function Dashboard({ user }) {
                 onTransactionAdded={fetchData}
             />
 
+            <CycleWrappedModal
+                isOpen={isRecapOpen}
+                onClose={() => setIsRecapOpen(false)}
+                transactions={transactions}
+                cycleConfig={cycleConfig}
+            />
+
             <div className="max-w-7xl w-full mx-auto flex-grow px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:pb-10">
                 <div className="flex flex-col lg:flex-row gap-8">
                     {/* Desktop Sticky Sidebar */}
@@ -344,6 +353,7 @@ export default function Dashboard({ user }) {
                                     transactions={transactions}
                                     cycleConfig={cycleConfig}
                                     onOpenQuickAdd={() => setIsQuickAddOpen(true)}
+                                    onOpenRecap={() => setIsRecapOpen(true)}
                                     onNavigate={selectTab}
                                 />
 
