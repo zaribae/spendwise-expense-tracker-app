@@ -322,6 +322,10 @@ export default function Dashboard({ user }) {
         } catch (e) { /* handled */ }
     };
 
+    const handleParseReceipt = async (payload) => {
+        return handleApiCall('POST', '/split-bills', { action: 'parse_receipt', ...payload });
+    };
+
     const handleToggleSplitParticipant = async (splitId, payload) => {
         try {
             await handleApiCall('PUT', `/split-bills/${splitId}`, payload);
@@ -565,6 +569,7 @@ export default function Dashboard({ user }) {
                                 splitBills={splitBills}
                                 assets={assets}
                                 onCreate={handleCreateSplitBill}
+                                onParseReceipt={handleParseReceipt}
                                 onToggleParticipant={handleToggleSplitParticipant}
                                 onDelete={handleDeleteSplitBill}
                             />

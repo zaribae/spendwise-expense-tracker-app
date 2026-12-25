@@ -1,18 +1,52 @@
-import { Check, Copy, Plus, Receipt, Trash2, Users, X } from 'lucide-react';
+import { Camera, Check, Copy, Loader2, Plus, Receipt, Sparkles, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
 import { formatIDR } from '../utils/categories';
+import { calculateItemizedSplit } from '../utils/splitReceipt';
 import { useToast } from './Toast';
 
-export default function SplitBills({ splitBills = [], assets = [], onCreate, onToggleParticipant, onDelete }) {
+function compressImageToBase64(file, maxDim = 1280) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+            const img = new Image();
+            img.onerror = reject;
+            img.onload = () => {
+                const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(img.width * scale);
+                canvas.height = Math.round(img.height * scale);
+                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL('image/jpeg', 0.75));
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+export default function SplitBills({ splitBills = [], assets = [], onCreate, onParseReceipt, onToggleParticipant, onDelete }) {
     const { showToast } = useToast();
     const [filterStatus, setFilterStatus] = useState('OPEN');
     const [isFormOpen, setIsFormOpen] = useState(false);
+    const [createMode, setCreateMode] = useState('EQUAL');
     const [description, setDescription] = useState('');
     const [totalAmount, setTotalAmount] = useState('');
     const [participantsText, setParticipantsText] = useState('');
     const [includeSelf, setIncludeSelf] = useState(true);
     const [creditAssetId, setCreditAssetId] = useState(() => (assets[0]?.assetId || ''));
+
+    // AI Receipt Scan state
+    const [receiptImage, setReceiptImage] = useState('');
+    const [receiptNote, setReceiptNote] = useState('');
+    const [isScanning, setIsScanning] = useState(false);
+    const [people, setPeople] = useState(['Saya']);
+    const [newPersonName, setNewPersonName] = useState('');
+    const [scannedItems, setScannedItems] = useState([]);
+    const [tax, setTax] = useState('0');
+    const [service, setService] = useState('0');
+    const [discount, setDiscount] = useState('0');
 
     const summary = useMemo(() => {
         let totalUnpaid = 0;
@@ -36,6 +70,97 @@ export default function SplitBills({ splitBills = [], assets = [], onCreate, onT
         return splitBills.filter((b) => (filterStatus === 'OPEN' ? b.status !== 'CLOSED' : b.status === 'CLOSED'));
     }, [splitBills, filterStatus]);
 
+    const itemizedCalc = useMemo(
+        () => calculateItemizedSplit({
+            items: scannedItems,
+            tax: Number(tax || 0),
+            service: Number(service || 0),
+            discount: Number(discount || 0),
+        }),
+        [scannedItems, tax, service, discount]
+    );
+
+    const handleImageSelect = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const b64 = await compressImageToBase64(file);
+            setReceiptImage(b64);
+        } catch {
+            showToast('Gagal membaca gambar struk.', 'error');
+        }
+    };
+
+    const handleScanReceipt = async () => {
+        if (!onParseReceipt || (!receiptImage && !receiptNote.trim())) return;
+        setIsScanning(true);
+        try {
+            const res = await onParseReceipt({ imageBase64: receiptImage, note: receiptNote.trim() });
+            if (res?.storeName) setDescription(res.storeName);
+            const extractedPeople = Array.from(new Set(['Saya', ...(res?.participants || [])]));
+            setPeople(extractedPeople);
+            setScannedItems(
+                (res?.items || []).map((it, idx) => ({
+                    id: `${Date.now()}-${idx}`,
+                    name: it.name || '',
+                    price: String(it.price || 0),
+                    assignedTo: Array.isArray(it.suggestedAssignees) ? it.suggestedAssignees : [],
+                }))
+            );
+            setTax(String(res?.tax || 0));
+            setService(String(res?.service || 0));
+            setDiscount(String(res?.discount || 0));
+            showToast('Struk berhasil dipindai! Klik nama teman di tiap item.');
+        } catch {
+            // toast handled by handleApiCall
+        } finally {
+            setIsScanning(false);
+        }
+    };
+
+    const addPerson = () => {
+        const name = newPersonName.trim();
+        if (!name || people.includes(name)) return;
+        setPeople((prev) => [...prev, name]);
+        setNewPersonName('');
+    };
+
+    const toggleItemAssignee = (itemId, person) => {
+        setScannedItems((prev) => prev.map((it) => {
+            if (it.id !== itemId) return it;
+            const has = it.assignedTo.includes(person);
+            return {
+                ...it,
+                assignedTo: has ? it.assignedTo.filter((p) => p !== person) : [...it.assignedTo, person],
+            };
+        }));
+    };
+
+    const handleItemizedSubmit = (e) => {
+        e.preventDefault();
+        const friendsBreakdown = itemizedCalc.breakdown.filter((b) => b.name.toLowerCase() !== 'saya' && b.total > 0);
+        if (!description.trim() || itemizedCalc.grandTotal <= 0 || friendsBreakdown.length === 0) return;
+
+        onCreate({
+            description: description.trim(),
+            totalAmount: itemizedCalc.grandTotal,
+            participants: friendsBreakdown.map((b) => ({
+                name: b.name,
+                amountOwed: b.total,
+                items: b.items,
+            })),
+        });
+        setDescription('');
+        setReceiptImage('');
+        setReceiptNote('');
+        setPeople(['Saya']);
+        setScannedItems([]);
+        setTax('0');
+        setService('0');
+        setDiscount('0');
+        setIsFormOpen(false);
+    };
+
     const handleSubmit = (e) => {
         e.preventDefault();
         const names = participantsText.split(',').map((s) => s.trim()).filter(Boolean);
@@ -56,12 +181,20 @@ export default function SplitBills({ splitBills = [], assets = [], onCreate, onT
 
     const handleCopyBill = async (bill) => {
         const unpaid = (bill.participants || []).filter((p) => p.status !== 'PAID');
+        const perPersonSuffix = bill.splitMode !== 'ITEMIZED' && Number(bill.amountPerPerson) > 0
+            ? ` (${formatIDR(bill.amountPerPerson)}/orang)`
+            : ' (Per Item)';
         const lines = [
-            `🧾 Patungan: ${bill.description}`,
-            `Total: ${formatIDR(bill.totalAmount)} (${formatIDR(bill.amountPerPerson)}/orang)`,
+            `🧾 Patungan: ${bill.description || 'Split Bill'}`,
+            `Total: ${formatIDR(bill.totalAmount)}${perPersonSuffix}`,
             '',
             'Belum bayar:',
-            ...(unpaid.length > 0 ? unpaid.map((p) => `• ${p.name}: ${formatIDR(p.amountOwed)}`) : ['Semua sudah lunas! 🎉']),
+            ...(unpaid.length > 0
+                ? unpaid.map((p) => {
+                    const itemNote = Array.isArray(p.items) && p.items.length > 0 ? ` [${p.items.join(', ')}]` : '';
+                    return `• ${p.name}: ${formatIDR(p.amountOwed)}${itemNote}`;
+                })
+                : ['Semua sudah lunas! 🎉']),
         ];
         try {
             await navigator.clipboard.writeText(lines.join('\n'));
@@ -128,67 +261,293 @@ export default function SplitBills({ splitBills = [], assets = [], onCreate, onT
 
             {/* Inline Create Form */}
             {isFormOpen && (
-                <form
-                    onSubmit={handleSubmit}
-                    className="bg-white dark:bg-[#161A18] p-5 sm:p-6 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm space-y-4 animate-fade-in"
-                >
-                    <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100">Buat Catatan Patungan Baru</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">Keterangan</label>
-                            <input
-                                type="text"
-                                value={description}
-                                onChange={(e) => setDescription(e.target.value)}
-                                placeholder="Misal: Makan malam bareng"
-                                className="w-full p-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-emerald-600"
-                                required
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">Total Tagihan (Rp)</label>
-                            <input
-                                type="number"
-                                min="1"
-                                value={totalAmount}
-                                onChange={(e) => setTotalAmount(e.target.value)}
-                                placeholder="150000"
-                                className="w-full p-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-stone-900 dark:text-stone-100 tabular-nums outline-none focus:ring-2 focus:ring-emerald-600"
-                                required
-                            />
-                        </div>
-                    </div>
-                    <div>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">
-                            Nama Teman (pisahkan dengan koma)
-                        </label>
-                        <input
-                            type="text"
-                            value={participantsText}
-                            onChange={(e) => setParticipantsText(e.target.value)}
-                            placeholder="Andi, Budi, Citra"
-                            className="w-full p-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-emerald-600"
-                            required
-                        />
-                    </div>
+                <div className="bg-white dark:bg-[#161A18] p-5 sm:p-6 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm space-y-5 animate-fade-in">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                        <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-600 dark:text-stone-300 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={includeSelf}
-                                onChange={(e) => setIncludeSelf(e.target.checked)}
-                                className="h-4 w-4 accent-emerald-700 rounded"
-                            />
-                            Ikut patungan (total dibagi jumlah teman + saya)
-                        </label>
-                        <button
-                            type="submit"
-                            className="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 text-white text-sm font-bold transition-colors"
-                        >
-                            Simpan Patungan
-                        </button>
+                        <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100">Buat Catatan Patungan Baru</h3>
+                        <div className="inline-flex p-1 rounded-xl bg-stone-100 dark:bg-[#0E1110] border border-stone-200/70 dark:border-stone-800">
+                            <button
+                                type="button"
+                                onClick={() => setCreateMode('EQUAL')}
+                                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                                    createMode === 'EQUAL'
+                                        ? 'bg-emerald-800 text-white dark:bg-emerald-600 shadow-sm'
+                                        : 'text-stone-600 dark:text-stone-300'
+                                }`}
+                            >
+                                Bagi Rata
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setCreateMode('SCAN')}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                                    createMode === 'SCAN'
+                                        ? 'bg-emerald-800 text-white dark:bg-emerald-600 shadow-sm'
+                                        : 'text-stone-600 dark:text-stone-300'
+                                }`}
+                            >
+                                <Sparkles className="h-3.5 w-3.5" /> Scan Struk AI
+                            </button>
+                        </div>
                     </div>
-                </form>
+
+                    {createMode === 'EQUAL' ? (
+                        <form onSubmit={handleSubmit} className="space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">Keterangan</label>
+                                    <input
+                                        type="text"
+                                        value={description}
+                                        onChange={(e) => setDescription(e.target.value)}
+                                        placeholder="Misal: Makan malam bareng"
+                                        className="w-full p-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-emerald-600"
+                                        required
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">Total Tagihan (Rp)</label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        value={totalAmount}
+                                        onChange={(e) => setTotalAmount(e.target.value)}
+                                        placeholder="150000"
+                                        className="w-full p-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-stone-900 dark:text-stone-100 tabular-nums outline-none focus:ring-2 focus:ring-emerald-600"
+                                        required
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">
+                                    Nama Teman (pisahkan dengan koma)
+                                </label>
+                                <input
+                                    type="text"
+                                    value={participantsText}
+                                    onChange={(e) => setParticipantsText(e.target.value)}
+                                    placeholder="Andi, Budi, Citra"
+                                    className="w-full p-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-emerald-600"
+                                    required
+                                />
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-600 dark:text-stone-300 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={includeSelf}
+                                        onChange={(e) => setIncludeSelf(e.target.checked)}
+                                        className="h-4 w-4 accent-emerald-700 rounded"
+                                    />
+                                    Ikut patungan (total dibagi jumlah teman + saya)
+                                </label>
+                                <button
+                                    type="submit"
+                                    className="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 text-white text-sm font-bold transition-colors"
+                                >
+                                    Simpan Patungan
+                                </button>
+                            </div>
+                        </form>
+                    ) : (
+                        <form onSubmit={handleItemizedSubmit} className="space-y-5">
+                            {/* Upload & AI Scan */}
+                            <div className="p-4 rounded-2xl bg-stone-50 dark:bg-[#0E1110] border border-dashed border-stone-300 dark:border-stone-700 space-y-3">
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#161A18] border border-stone-200 dark:border-stone-700 text-xs font-bold text-stone-700 dark:text-stone-200 cursor-pointer hover:border-emerald-600">
+                                        <Camera className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                                        <span>{receiptImage ? 'Ganti Foto Struk' : 'Upload Foto Struk'}</span>
+                                        <input type="file" accept="image/*" onChange={handleImageSelect} className="hidden" />
+                                    </label>
+                                    {receiptImage && (
+                                        <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                                            Foto siap dipindai ✓
+                                        </span>
+                                    )}
+                                </div>
+                                <textarea
+                                    rows={2}
+                                    value={receiptNote}
+                                    onChange={(e) => setReceiptNote(e.target.value)}
+                                    placeholder="Catatan opsional untuk AI (contoh: Budi pesan ramen & ocha, Andi gyoza, saya kopi)"
+                                    className="w-full p-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#161A18] text-xs text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-emerald-600"
+                                />
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        disabled={isScanning || (!receiptImage && !receiptNote.trim())}
+                                        onClick={handleScanReceipt}
+                                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 text-white text-xs font-bold disabled:opacity-40 transition-colors"
+                                    >
+                                        {isScanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                                        <span>{isScanning ? 'Memindai Struk...' : 'Scan Struk dengan AI'}</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setScannedItems((prev) => [...prev, { id: `${Date.now()}`, name: '', price: '', assignedTo: [] }])}
+                                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-600 dark:text-stone-300 hover:bg-white dark:hover:bg-[#161A18]"
+                                    >
+                                        <Plus className="h-3.5 w-3.5" /> Tambah Item Manual
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Keterangan & Peserta */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">Keterangan / Nama Resto</label>
+                                    <input
+                                        type="text"
+                                        value={description}
+                                        onChange={(e) => setDescription(e.target.value)}
+                                        placeholder="Misal: Ramen Ya"
+                                        className="w-full p-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-sm text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-emerald-600"
+                                        required
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">Tambah Peserta</label>
+                                    <div className="flex gap-2">
+                                        <input
+                                            type="text"
+                                            value={newPersonName}
+                                            onChange={(e) => setNewPersonName(e.target.value)}
+                                            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addPerson(); } }}
+                                            placeholder="Nama teman..."
+                                            className="flex-1 p-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-sm text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-emerald-600"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={addPerson}
+                                            className="px-3 rounded-xl bg-stone-200 dark:bg-stone-800 text-stone-800 dark:text-stone-100 text-xs font-bold"
+                                        >
+                                            <UserPlus className="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5 mt-2">
+                                        {people.map((p) => (
+                                            <span key={p} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
+                                                {p}
+                                                {p !== 'Saya' && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setPeople((prev) => prev.filter((x) => x !== p));
+                                                            setScannedItems((prev) => prev.map((it) => ({ ...it, assignedTo: it.assignedTo.filter((x) => x !== p) })));
+                                                        }}
+                                                    >
+                                                        <X className="h-3 w-3" />
+                                                    </button>
+                                                )}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Item Assignment List */}
+                            {scannedItems.length > 0 && (
+                                <div className="space-y-2.5">
+                                    <p className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                                        Klik nama untuk assign item (bisa pilih &gt;1 orang jika patungan):
+                                    </p>
+                                    {scannedItems.map((it) => (
+                                        <div key={it.id} className="p-3 rounded-xl bg-stone-50 dark:bg-[#0E1110] border border-stone-200/70 dark:border-stone-800 space-y-2">
+                                            <div className="flex items-center gap-2">
+                                                <input
+                                                    type="text"
+                                                    value={it.name}
+                                                    onChange={(e) => setScannedItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, name: e.target.value } : x)))}
+                                                    placeholder="Nama menu"
+                                                    className="flex-1 p-2 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#161A18] text-xs font-semibold text-stone-900 dark:text-stone-100"
+                                                />
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    value={it.price}
+                                                    onChange={(e) => setScannedItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, price: e.target.value } : x)))}
+                                                    placeholder="Harga"
+                                                    className="w-28 p-2 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#161A18] text-xs tabular-nums text-stone-900 dark:text-stone-100"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setScannedItems((prev) => prev.filter((x) => x.id !== it.id))}
+                                                    className="p-1.5 text-stone-400 hover:text-red-500"
+                                                >
+                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                </button>
+                                            </div>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {people.map((person) => {
+                                                    const selected = it.assignedTo.includes(person);
+                                                    return (
+                                                        <button
+                                                            key={person}
+                                                            type="button"
+                                                            onClick={() => toggleItemAssignee(it.id, person)}
+                                                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                                                                selected
+                                                                    ? 'bg-emerald-800 text-white dark:bg-emerald-600'
+                                                                    : 'bg-white dark:bg-[#161A18] border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300'
+                                                            }`}
+                                                        >
+                                                            {person}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    ))}
+
+                                    {/* Tax / Service / Discount */}
+                                    <div className="grid grid-cols-3 gap-3 pt-2">
+                                        <div>
+                                            <label className="block text-[10px] font-bold uppercase text-stone-400 mb-1">Pajak (Rp)</label>
+                                            <input type="number" min="0" value={tax} onChange={(e) => setTax(e.target.value)} className="w-full p-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-xs tabular-nums" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[10px] font-bold uppercase text-stone-400 mb-1">Service (Rp)</label>
+                                            <input type="number" min="0" value={service} onChange={(e) => setService(e.target.value)} className="w-full p-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-xs tabular-nums" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[10px] font-bold uppercase text-stone-400 mb-1">Diskon (Rp)</label>
+                                            <input type="number" min="0" value={discount} onChange={(e) => setDiscount(e.target.value)} className="w-full p-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-xs tabular-nums" />
+                                        </div>
+                                    </div>
+
+                                    {/* Live Summary */}
+                                    <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50 space-y-1.5">
+                                        <div className="flex items-center justify-between text-xs font-bold text-emerald-950 dark:text-emerald-200">
+                                            <span>Ringkasan (+ Pajak/Service proporsional)</span>
+                                            <span className="tabular-nums">Total: {formatIDR(itemizedCalc.grandTotal)}</span>
+                                        </div>
+                                        {itemizedCalc.unassignedCount > 0 && (
+                                            <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                                                {itemizedCalc.unassignedCount} item belum di-assign ke siapa pun.
+                                            </p>
+                                        )}
+                                        <div className="flex flex-wrap gap-2 pt-1">
+                                            {itemizedCalc.breakdown.map((b) => (
+                                                <span key={b.name} className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#161A18] text-xs font-semibold text-stone-800 dark:text-stone-200 tabular-nums border border-stone-200/70 dark:border-stone-800">
+                                                    {b.name}: {formatIDR(b.total)}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="flex justify-end">
+                                <button
+                                    type="submit"
+                                    disabled={!description.trim() || itemizedCalc.breakdown.filter((b) => b.name.toLowerCase() !== 'saya' && b.total > 0).length === 0}
+                                    className="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 text-white text-sm font-bold disabled:opacity-40 transition-colors"
+                                >
+                                    Simpan Patungan Per Item
+                                </button>
+                            </div>
+                        </form>
+                    )}
+                </div>
             )}
 
             {/* Filter & List */}
@@ -231,9 +590,9 @@ export default function SplitBills({ splitBills = [], assets = [], onCreate, onT
                                 >
                                     <div className="flex items-start justify-between gap-2">
                                         <div>
-                                            <h4 className="font-bold text-stone-900 dark:text-stone-100">{bill.description}</h4>
+                                            <h4 className="font-bold text-stone-900 dark:text-stone-100">{bill.description || 'Patungan'}</h4>
                                             <p className="text-xs text-stone-500 dark:text-stone-400 tabular-nums mt-0.5">
-                                                Total {formatIDR(bill.totalAmount)} &bull; {formatIDR(bill.amountPerPerson)}/orang
+                                                Total {formatIDR(bill.totalAmount)} &bull; {bill.splitMode === 'ITEMIZED' || !Number(bill.amountPerPerson) ? 'Per Item' : `${formatIDR(bill.amountPerPerson)}/orang`}
                                             </p>
                                         </div>
                                         <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
@@ -250,11 +609,14 @@ export default function SplitBills({ splitBills = [], assets = [], onCreate, onT
                                             const paid = p.status === 'PAID';
                                             return (
                                                 <div key={p.name} className="flex items-center justify-between gap-2 text-xs py-1.5 px-2.5 rounded-xl bg-white dark:bg-[#161A18] border border-stone-200/60 dark:border-stone-800">
-                                                    <div>
+                                                    <div className="min-w-0">
                                                         <span className={`font-semibold ${paid ? 'line-through text-stone-400' : 'text-stone-800 dark:text-stone-200'}`}>
                                                             {p.name}
                                                         </span>
                                                         <span className="ml-2 text-stone-500 tabular-nums">{formatIDR(p.amountOwed)}</span>
+                                                        {Array.isArray(p.items) && p.items.length > 0 && (
+                                                            <p className="text-[10px] text-stone-400 dark:text-stone-500 truncate">{p.items.join(', ')}</p>
+                                                        )}
                                                     </div>
                                                     <button
                                                         type="button"
