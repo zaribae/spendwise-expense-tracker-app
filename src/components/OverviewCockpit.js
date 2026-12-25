@@ -8,6 +8,7 @@ export default function OverviewCockpit({
     assets = [],
     budgets = [],
     transactions = [],
+    bills = [],
     cycleConfig,
     onOpenQuickAdd,
     onOpenRecap,
@@ -59,6 +60,15 @@ export default function OverviewCockpit({
     const balance = summary?.balance ?? (income - expenses);
     const savingsRate = income > 0 ? Math.max(0, Math.round(((income - expenses) / income) * 100)) : 0;
 
+    const unpaidBillsTotal = useMemo(() => {
+        const now = new Date();
+        const currMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        return bills
+            .filter((b) => b.isActive && b.lastPaidMonth !== currMonth)
+            .reduce((s, b) => s + Number(b.amount || 0), 0);
+    }, [bills]);
+    const freeCash = balance - unpaidBillsTotal;
+
     return (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Hero Balance & AI Quick-Entry Card */}
@@ -97,6 +107,12 @@ export default function OverviewCockpit({
                     <h2 className={`text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight tabular-nums ${balance < 0 ? 'text-orange-300' : 'text-white'}`}>
                         {formatIDR(balance)}
                     </h2>
+                    {unpaidBillsTotal > 0 && (
+                        <p className="text-xs text-emerald-100/80 mt-2 tabular-nums">
+                            Dana Bebas setelah tagihan rutin ({formatIDR(unpaidBillsTotal)}):{' '}
+                            <strong className={freeCash >= 0 ? 'text-emerald-200' : 'text-orange-300'}>{formatIDR(freeCash)}</strong>
+                        </p>
+                    )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 mb-6 p-3.5 rounded-2xl bg-black/20 border border-white/10 relative z-10">

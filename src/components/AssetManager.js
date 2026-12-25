@@ -2,6 +2,7 @@ import { get } from 'aws-amplify/api';
 import { fetchAuthSession } from 'aws-amplify/auth';
 import {
     ArrowDownRight,
+    ArrowLeftRight,
     ArrowUpRight,
     Bitcoin,
     Building2,
@@ -50,9 +51,11 @@ const getCategoryIcon = (category) => {
     }
 };
 
-export default function AssetManager({ assets, onAdd, onUpdate, onDelete }) {
+export default function AssetManager({ assets, onAdd, onUpdate, onDelete, onTransfer }) {
     const { isDark } = useTheme();
     const [isFormVisible, setIsFormVisible] = useState(false);
+    const [isTransferOpen, setIsTransferOpen] = useState(false);
+    const [transferData, setTransferData] = useState({ fromAssetId: '', toAssetId: '', amount: '', adminFee: '', note: '' });
     const [selectedAsset, setSelectedAsset] = useState(null);
     const [formData, setFormData] = useState({ name: '', amount: '', category: 'Cash', description: '' });
     const [netWorthHistory, setNetWorthHistory] = useState([]);
@@ -317,13 +320,33 @@ export default function AssetManager({ assets, onAdd, onUpdate, onDelete }) {
                                 </div>
                             )}
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => { setIsFormVisible(true); setSelectedAsset(null); setFormData({ name: '', amount: '', category: 'Cash', description: '' }); }}
-                            className="flex-shrink-0 px-5 py-2.5 bg-white text-emerald-950 hover:bg-emerald-50 rounded-xl font-bold shadow-sm transition-all flex items-center gap-2 text-sm"
-                        >
-                            <Plus size={18} /> Tambah Aset
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {onTransfer && assets.length >= 2 && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setTransferData({
+                                            fromAssetId: assets[0]?.assetId || '',
+                                            toAssetId: assets[1]?.assetId || '',
+                                            amount: '',
+                                            adminFee: '',
+                                            note: '',
+                                        });
+                                        setIsTransferOpen(true);
+                                    }}
+                                    className="px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl font-bold transition-all flex items-center gap-2 text-sm"
+                                >
+                                    <ArrowLeftRight size={16} /> Transfer
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => { setIsFormVisible(true); setSelectedAsset(null); setFormData({ name: '', amount: '', category: 'Cash', description: '' }); }}
+                                className="flex-shrink-0 px-5 py-2.5 bg-white text-emerald-950 hover:bg-emerald-50 rounded-xl font-bold shadow-sm transition-all flex items-center gap-2 text-sm"
+                            >
+                                <Plus size={18} /> Tambah Aset
+                            </button>
+                        </div>
                     </div>
 
                     <div className="h-40 w-full mt-2 -mx-2 relative z-10">
@@ -550,6 +573,102 @@ export default function AssetManager({ assets, onAdd, onUpdate, onDelete }) {
                     )}
                 </div>
             </div>
+
+            {/* Transfer Antar Dompet Modal */}
+            {isTransferOpen && (
+                <div className="fixed inset-0 bg-stone-950/60 backdrop-blur-sm flex justify-center items-center z-50 p-4 animate-fade-in" onClick={() => setIsTransferOpen(false)}>
+                    <div className="bg-white dark:bg-[#161A18] border border-stone-200 dark:border-stone-800 rounded-3xl shadow-2xl w-full max-w-md p-6 sm:p-7" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-between mb-5">
+                            <h3 className="text-xl font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
+                                <ArrowLeftRight className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
+                                Transfer Antar Dompet
+                            </h3>
+                            <button type="button" onClick={() => setIsTransferOpen(false)} className="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200">
+                                <X className="h-5 w-5" />
+                            </button>
+                        </div>
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                const amt = parseFloat(transferData.amount);
+                                const fee = parseFloat(transferData.adminFee || '0');
+                                if (!transferData.fromAssetId || !transferData.toAssetId || transferData.fromAssetId === transferData.toAssetId || Number.isNaN(amt) || amt <= 0) return;
+                                onTransfer({
+                                    fromAssetId: transferData.fromAssetId,
+                                    toAssetId: transferData.toAssetId,
+                                    amount: amt,
+                                    adminFee: Number.isNaN(fee) ? 0 : fee,
+                                    note: transferData.note,
+                                });
+                                setIsTransferOpen(false);
+                            }}
+                            className="space-y-4"
+                        >
+                            <div>
+                                <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">Dari Dompet</label>
+                                <select
+                                    value={transferData.fromAssetId}
+                                    onChange={(e) => setTransferData((p) => ({ ...p, fromAssetId: e.target.value }))}
+                                    className="w-full p-3 rounded-xl bg-stone-50 dark:bg-[#0E1110] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 outline-none"
+                                >
+                                    {assets.map((a) => <option key={a.assetId} value={a.assetId}>{a.name} ({formatIDR(a.amount)})</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">Ke Dompet</label>
+                                <select
+                                    value={transferData.toAssetId}
+                                    onChange={(e) => setTransferData((p) => ({ ...p, toAssetId: e.target.value }))}
+                                    className="w-full p-3 rounded-xl bg-stone-50 dark:bg-[#0E1110] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 outline-none"
+                                >
+                                    {assets.map((a) => <option key={a.assetId} value={a.assetId}>{a.name} ({formatIDR(a.amount)})</option>)}
+                                </select>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">Nominal (Rp)</label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        value={transferData.amount}
+                                        onChange={(e) => setTransferData((p) => ({ ...p, amount: e.target.value }))}
+                                        placeholder="100000"
+                                        className="w-full p-3 rounded-xl bg-stone-50 dark:bg-[#0E1110] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 tabular-nums outline-none focus:ring-2 focus:ring-emerald-600"
+                                        required
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">Biaya Admin</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        value={transferData.adminFee}
+                                        onChange={(e) => setTransferData((p) => ({ ...p, adminFee: e.target.value }))}
+                                        placeholder="0"
+                                        className="w-full p-3 rounded-xl bg-stone-50 dark:bg-[#0E1110] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 tabular-nums outline-none"
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">Catatan (opsional)</label>
+                                <input
+                                    type="text"
+                                    value={transferData.note}
+                                    onChange={(e) => setTransferData((p) => ({ ...p, note: e.target.value }))}
+                                    placeholder="Top up e-wallet"
+                                    className="w-full p-3 rounded-xl bg-stone-50 dark:bg-[#0E1110] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 outline-none"
+                                />
+                            </div>
+                            <button
+                                type="submit"
+                                className="w-full py-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 text-white font-bold text-sm transition-colors"
+                            >
+                                Transfer Sekarang
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            )}
 
             {/* Modal Form & History */}
             {isFormVisible && (

@@ -8,10 +8,13 @@ import {
     Menu,
     PieChart,
     Plus,
+    Repeat,
     Send,
     Sparkles,
     Store,
+    Target,
     User,
+    Users,
     Wallet,
     X
 } from 'lucide-react';
@@ -30,6 +33,9 @@ import Footer from './Footer';
 import Header from './Header';
 import OverviewCockpit from './OverviewCockpit';
 import QuickAddPalette from './QuickAddPalette';
+import RecurringBills from './RecurringBills';
+import SavingsGoals from './SavingsGoals';
+import SplitBills from './SplitBills';
 import { useToast } from './Toast';
 import TransactionHistory from './TransactionHistory';
 import TransactionList from './TransactionList';
@@ -49,11 +55,14 @@ const NAV_GROUPS = [
         items: [
             { id: 'budget', name: 'Budgeting', icon: PieChart },
             { id: 'assets', name: 'Assets', icon: Wallet },
+            { id: 'goals', name: 'Goals', icon: Target },
+            { id: 'bills', name: 'Tagihan Rutin', icon: Repeat },
         ]
     },
     {
         label: 'Alat & Akun',
         items: [
+            { id: 'splits', name: 'Split Bills', icon: Users },
             { id: 'cashier', name: 'Mode Kasir', icon: Store },
             { id: 'advisor', name: 'AI Advisor', icon: Sparkles },
             { id: 'profile', name: 'Profile', icon: User },
@@ -66,6 +75,9 @@ export default function Dashboard({ user }) {
     const [transactions, setTransactions] = useState([]);
     const [budgets, setBudgets] = useState([]);
     const [assets, setAssets] = useState([]);
+    const [splitBills, setSplitBills] = useState([]);
+    const [goals, setGoals] = useState([]);
+    const [bills, setBills] = useState([]);
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('overview');
@@ -110,11 +122,19 @@ export default function Dashboard({ user }) {
         try {
             const authToken = await getAuthToken();
             const requestOptions = { headers: { Authorization: authToken } };
-            const [transData, statsData, budgetData, assetData] = await Promise.all([
-                get({ apiName: 'ExpenseTrackerAPI', path: '/transactions', options: requestOptions }).response.then(r => r.body.json()),
-                get({ apiName: 'ExpenseTrackerAPI', path: '/stats', options: requestOptions }).response.then(r => r.body.json()),
-                get({ apiName: 'ExpenseTrackerAPI', path: '/budgets', options: requestOptions }).response.then(r => r.body.json()),
-                get({ apiName: 'ExpenseTrackerAPI', path: '/assets', options: requestOptions }).response.then(r => r.body.json())
+            const safeGet = (path, fallback) =>
+                get({ apiName: 'ExpenseTrackerAPI', path, options: requestOptions }).response
+                    .then(r => r.body.json())
+                    .catch(() => fallback);
+
+            const [transData, statsData, budgetData, assetData, splitData, goalData, billData] = await Promise.all([
+                safeGet('/transactions', []),
+                safeGet('/stats', null),
+                safeGet('/budgets', []),
+                safeGet('/assets', []),
+                safeGet('/split-bills', []),
+                safeGet('/goals', []),
+                safeGet('/recurring-bills', []),
             ]);
             if (Array.isArray(transData)) setTransactions(transData.sort((a, b) => new Date(b.date) - new Date(a.date)));
             else setTransactions([]);
@@ -124,6 +144,9 @@ export default function Dashboard({ user }) {
             else setBudgets([]);
             if (Array.isArray(assetData)) setAssets(assetData);
             else setAssets([]);
+            setSplitBills(Array.isArray(splitData) ? splitData : []);
+            setGoals(Array.isArray(goalData) ? goalData : []);
+            setBills(Array.isArray(billData) ? billData : []);
         } catch (error) {
             console.error("Error fetching data:", error);
         }
@@ -283,6 +306,94 @@ export default function Dashboard({ user }) {
         }
     };
 
+    const handleTransferAsset = async (payload) => {
+        try {
+            await handleApiCall('POST', '/assets/transfer', payload);
+            fetchData();
+            showToast('Transfer antar dompet berhasil.');
+        } catch (e) { /* handled */ }
+    };
+
+    const handleCreateSplitBill = async (payload) => {
+        try {
+            await handleApiCall('POST', '/split-bills', payload);
+            fetchData();
+            showToast('Patungan berhasil dibuat.');
+        } catch (e) { /* handled */ }
+    };
+
+    const handleToggleSplitParticipant = async (splitId, payload) => {
+        try {
+            await handleApiCall('PUT', `/split-bills/${splitId}`, payload);
+            fetchData();
+            showToast('Status patungan diperbarui.');
+        } catch (e) { /* handled */ }
+    };
+
+    const handleDeleteSplitBill = async (splitId) => {
+        try {
+            await handleApiCall('DELETE', `/split-bills/${splitId}`);
+            fetchData();
+            showToast('Patungan dihapus.');
+        } catch (e) { /* handled */ }
+    };
+
+    const handleCreateGoal = async (payload) => {
+        try {
+            await handleApiCall('POST', '/goals', payload);
+            fetchData();
+            showToast('Target tabungan dibuat.');
+        } catch (e) { /* handled */ }
+    };
+
+    const handleTopUpGoal = async (goalId, payload) => {
+        try {
+            await handleApiCall('PUT', `/goals/${goalId}`, payload);
+            fetchData();
+            showToast('Dana tabungan ditambahkan.');
+        } catch (e) { /* handled */ }
+    };
+
+    const handleDeleteGoal = async (goalId) => {
+        try {
+            await handleApiCall('DELETE', `/goals/${goalId}`);
+            fetchData();
+            showToast('Target dihapus.');
+        } catch (e) { /* handled */ }
+    };
+
+    const handleCreateBill = async (payload) => {
+        try {
+            await handleApiCall('POST', '/recurring-bills', payload);
+            fetchData();
+            showToast('Tagihan rutin ditambahkan.');
+        } catch (e) { /* handled */ }
+    };
+
+    const handleUpdateBill = async (billId, payload) => {
+        try {
+            await handleApiCall('PUT', `/recurring-bills/${billId}`, payload);
+            fetchData();
+            showToast('Tagihan rutin diperbarui.');
+        } catch (e) { /* handled */ }
+    };
+
+    const handlePayBill = async (billId, assetId) => {
+        try {
+            await handleApiCall('PUT', `/recurring-bills/${billId}`, { action: 'pay', assetId });
+            fetchData();
+            showToast('Tagihan dibayar & dicatat ke transaksi.');
+        } catch (e) { /* handled */ }
+    };
+
+    const handleDeleteBill = async (billId) => {
+        try {
+            await handleApiCall('DELETE', `/recurring-bills/${billId}`);
+            fetchData();
+            showToast('Tagihan rutin dihapus.');
+        } catch (e) { /* handled */ }
+    };
+
     const selectTab = (tabId) => {
         setActiveTab(tabId);
         setIsMoreMenuOpen(false);
@@ -351,6 +462,7 @@ export default function Dashboard({ user }) {
                                     assets={assets}
                                     budgets={budgets}
                                     transactions={transactions}
+                                    bills={bills}
                                     cycleConfig={cycleConfig}
                                     onOpenQuickAdd={() => setIsQuickAddOpen(true)}
                                     onOpenRecap={() => setIsRecapOpen(true)}
@@ -425,6 +537,35 @@ export default function Dashboard({ user }) {
                                 onAdd={handleAddAsset}
                                 onUpdate={handleUpdateAsset}
                                 onDelete={handleDeleteAsset}
+                                onTransfer={handleTransferAsset}
+                            />
+                        )}
+                        {activeTab === 'goals' && (
+                            <SavingsGoals
+                                goals={goals}
+                                assets={assets}
+                                onCreate={handleCreateGoal}
+                                onTopUp={handleTopUpGoal}
+                                onDelete={handleDeleteGoal}
+                            />
+                        )}
+                        {activeTab === 'bills' && (
+                            <RecurringBills
+                                bills={bills}
+                                assets={assets}
+                                onCreate={handleCreateBill}
+                                onUpdate={handleUpdateBill}
+                                onPay={handlePayBill}
+                                onDelete={handleDeleteBill}
+                            />
+                        )}
+                        {activeTab === 'splits' && (
+                            <SplitBills
+                                splitBills={splitBills}
+                                assets={assets}
+                                onCreate={handleCreateSplitBill}
+                                onToggleParticipant={handleToggleSplitParticipant}
+                                onDelete={handleDeleteSplitBill}
                             />
                         )}
                         {activeTab === 'advisor' && (
@@ -463,6 +604,9 @@ export default function Dashboard({ user }) {
                         </div>
                         <div className="grid grid-cols-2 gap-3 pb-4">
                             {[
+                                { id: 'goals', name: 'Goals', icon: Target },
+                                { id: 'bills', name: 'Tagihan Rutin', icon: Repeat },
+                                { id: 'splits', name: 'Split Bills', icon: Users },
                                 { id: 'calendar', name: 'Calendar', icon: Calendar },
                                 { id: 'cashier', name: 'Mode Kasir', icon: Store },
                                 { id: 'advisor', name: 'AI Advisor', icon: Sparkles },
