@@ -121,6 +121,14 @@ export default function UserProfile({ user, cycleConfig, onUpdateSettings }) {
     };
 
     const handleSaveSettings = () => {
+        const pendingDay = parseInt(overrideDay, 10);
+        if (overrideMonth && !Number.isNaN(pendingDay) && pendingDay >= 1 && pendingDay <= 31) {
+            const mergedOverrides = { ...overrides, [overrideMonth]: pendingDay };
+            setOverrides(mergedOverrides);
+            setOverrideDay('');
+            onUpdateSettings({ ...draftConfig, overrides: mergedOverrides });
+            return;
+        }
         onUpdateSettings(draftConfig);
     };
 

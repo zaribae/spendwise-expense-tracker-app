@@ -25,6 +25,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Area, AreaChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import Swal from 'sweetalert2';
 import { useTheme } from '../hooks/useTheme';
+import { toMonthKey } from '../utils/cycle';
 import AssetHistoryChart from './AssetHistory';
 
 const formatIDR = (value) => `Rp${new Intl.NumberFormat('id-ID').format(value)}`;
@@ -145,7 +146,8 @@ export default function AssetManager({ assets, onAdd, onUpdate, onDelete }) {
                     };
                 });
 
-                const currentMonthKey = new Date().toISOString().substring(0, 7);
+                const now = new Date();
+                const currentMonthKey = toMonthKey(now.getFullYear(), now.getMonth());
                 const hasCurrentMonth = processedHistory.some(h => h.monthKey === currentMonthKey);
 
                 if (!hasCurrentMonth) {

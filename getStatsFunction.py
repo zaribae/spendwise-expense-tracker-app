@@ -3,10 +3,12 @@ import boto3
 import uuid
 import calendar
 from decimal import Decimal
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 from dateutil.relativedelta import relativedelta
 from collections import defaultdict
 import os
+
+WIB = timezone(timedelta(hours=7))
 
 # --- Clients (Initialized outside handlers for performance) ---
 dynamodb = boto3.resource('dynamodb')
@@ -78,7 +80,7 @@ def process_transaction_text(event, context):
             3.  Extract the numerical 'amount'. If the text contains 'k' or 'ribu' after a number, interpret it as thousands (e.g., 10k = 10000). If the text contains 'jt' or 'juta', interpret it as millions (e.g., 2jt = 2000000).
             4.  If it is an 'expense', classify it into one of the following categories: {expense_categories}. If it is 'income', the category must be "Income".
             5.  Create a brief, descriptive 'description' from the text.
-            6.  If the text implies a date (e.g., "kemarin", "selasa lalu"), determine the correct date in 'YYYY-MM-DD' format. If no date is mentioned, use today's date: {datetime.now().strftime('%Y-%m-%d')}.
+            6.  If the text implies a date (e.g., "kemarin", "selasa lalu"), determine the correct date in 'YYYY-MM-DD' format. If no date is mentioned, use today's date: {datetime.now(WIB).strftime('%Y-%m-%d')}.
             7.  Your final output must be ONLY the JSON object, with no other text or explanations.
 
             Example 1: User input "Beli Kopi 15 ribu"
@@ -87,7 +89,7 @@ def process_transaction_text(event, context):
               "type": "expense",
               "category": "Food",
               "description": "Beli Kopi",
-              "date": "{datetime.now().strftime('%Y-%m-%d')}"
+              "date": "{datetime.now(WIB).strftime('%Y-%m-%d')}"
             }}
 
             Example 2: User input "Gaji 5jt"
@@ -96,7 +98,7 @@ def process_transaction_text(event, context):
               "type": "income",
               "category": "Income",
               "description": "Gaji",
-              "date": "{datetime.now().strftime('%Y-%m-%d')}"
+              "date": "{datetime.now(WIB).strftime('%Y-%m-%d')}"
             }}"""
         
         # FIX: Using the new Messages API format
@@ -215,7 +217,7 @@ def get_stats(event, context):
         user_pool_id = os.environ['USER_POOL_ID']
 
         cycle_config = get_user_cycle_config(user_id, user_pool_id)
-        now = datetime.utcnow()
+        now = datetime.now(WIB)
         today = now.date()
 
         response = table.query(KeyConditionExpression=boto3.dynamodb.conditions.Key('userId').eq(user_id))

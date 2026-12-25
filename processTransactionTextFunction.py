@@ -1,17 +1,25 @@
-# Copy this function to other 2 functions, getTransactionsFunction.py and getStatsFunction.py
-
 import json
 import boto3
 import uuid
 from decimal import Decimal
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from collections import defaultdict
 import os
 
+WIB = timezone(timedelta(hours=7))
+
+from openai import OpenAI
+
 # --- Clients (Initialized outside handlers for performance) ---
 dynamodb = boto3.resource('dynamodb')
-table = dynamodb.Table('Transactions') 
-bedrock_runtime = boto3.client(service_name='bedrock-runtime', region_name='ap-southeast-1')
+table = dynamodb.Table('Transactions')
+assets_table = dynamodb.Table('Assets')
+history_table = dynamodb.Table('AssetHistory')
+# bedrock_runtime = boto3.client(service_name='bedrock-runtime', region_name='ap-southeast-1')
+client = OpenAI(
+    base_url="https://api.groq.com/openai/v1",
+    api_key=os.environ.get("GROQ_API_KEY")
+) #temporary solution test
 
 # --- Helper Classes & Functions ---
 class DecimalEncoder(json.JSONEncoder):
@@ -37,6 +45,46 @@ def create_response(status_code, body):
         'body': json.dumps(body, cls=DecimalEncoder)
     }
 
+def update_asset_balance(user_id, asset_id, amount, transaction_type):
+    """Updates asset balance and records history."""
+    try:
+        # 1. Get current asset
+        response = assets_table.get_item(Key={'userId': user_id, 'assetId': asset_id})
+        if 'Item' not in response: return
+
+        asset = response['Item']
+        current_amount = asset['amount']
+        
+        # 2. Calculate new amount
+        tx_amount = Decimal(str(amount))
+        if transaction_type.lower() == 'expense':
+            new_amount = current_amount - tx_amount
+        elif transaction_type.lower() == 'income':
+            new_amount = current_amount + tx_amount
+        else:
+            return 
+
+        # 3. Update Asset Table
+        assets_table.update_item(
+            Key={'userId': user_id, 'assetId': asset_id},
+            UpdateExpression="SET amount = :a, updatedAt = :u",
+            ExpressionAttributeValues={
+                ':a': new_amount,
+                ':u': datetime.utcnow().isoformat()
+            }
+        )
+        
+        # 4. Add to History Table
+        history_table.put_item(Item={
+            'assetId': asset_id,
+            'date': datetime.now(WIB).strftime('%Y-%m-%d'),
+            'amount': new_amount,
+            'userId': user_id
+        })
+        
+    except Exception as e:
+        print(f"Error updating asset balance: {e}")
+
 # --- Main Handler Router ---
 def lambda_handler(event, context):
     """
@@ -59,76 +107,149 @@ def lambda_handler(event, context):
 
 def process_transaction_text(event, context):
     try:
-        user_id = get_user_id(event)
+        user_id = event['requestContext']['authorizer']['claims']['sub']
+        current_date = datetime.now(WIB).strftime('%Y-%m-%d')
+        
         body = json.loads(event['body'])
         user_text = body.get('text')
-        if not user_text:
-            return create_response(400, {'error': 'Input text is required.'})
-        expense_categories = ['Food', 'Transport', 'Housing', 'Utilities', 'Entertainment', 'Health', 'Shopping', 'Education', 'Other']
+        asset_id = body.get('assetId') # Capture the asset ID
+
+        if not user_text or not user_text.strip():
+            return create_response(400, {
+                "error": "Text input is required"
+            })
         
+        expense_categories = ['Food', 'Transport', 'Housing', 'Utilities', 'Entertainment', 'Health', 'Shopping', 'Education', 'Investment', 'Savings', 'Emergency Fund', 'Other']
+
         # FIX: Updated prompt and API call to use the modern "Messages API" for Claude 3
-        prompt = f"""You are an expert financial assistant specializing in Indonesian Rupiah (IDR). Analyze the following user text and extract the transaction details into a valid JSON object.
+        prompt = f"""
+            You are an expert financial assistant specializing in Indonesian Rupiah (IDR). Analyze the following user text and extract the transaction details into a valid JSON object.
 
             User text: "{user_text}"
 
-            Follow these rules strictly:
-            1.  The currency is always Indonesian Rupiah (IDR).
-            2.  Determine if the transaction is an 'income' or 'expense'.
-            3.  Extract the numerical 'amount'. If the text contains 'k' or 'ribu' after a number, interpret it as thousands (e.g., 10k = 10000). If the text contains 'jt' or 'juta', interpret it as millions (e.g., 2jt = 2000000).
-            4.  If it is an 'expense', classify it into one of the following categories: {expense_categories}. If it is 'income', the category must be "Income".
-            5.  Create a brief, descriptive 'description' from the text.
-            6.  If the text implies a date (e.g., "kemarin", "selasa lalu"), determine the correct date in 'YYYY-MM-DD' format. If no date is mentioned, use today's date: {datetime.now().strftime('%Y-%m-%d')}.
-            7.  Your final output must be ONLY the JSON object, with no other text or explanations.
+            Rules:
+            - Currency is Indonesian Rupiah (IDR)
+            - Determine if the transaction "type": "income" or "expense"
+            - Parse "amount" as a number
+            - "k"/"ribu" = thousands, "jt"/"juta" = millions
+            - If expense, classify it into one of the following categories: {expense_categories}
+            - If income, category must be "Income"
+            - Create a brief, descriptive 'description' from the text.
+            - Infer date if mentioned (e.g. "kemarin", "selasa lalu")
+            - If no date mentioned, use: {current_date}
 
-            Example 1: User input "Beli Kopi 15 ribu"
+            JSON format:
             {{
-              "amount": 15000,
-              "type": "expense",
-              "category": "Food",
-              "description": "Beli Kopi",
-              "date": "{datetime.now().strftime('%Y-%m-%d')}"
+            "amount": number,
+            "type": "income|expense",
+            "category": string,
+            "description": string,
+            "date": "YYYY-MM-DD"
             }}
 
-            Example 2: User input "Gaji 5jt"
+            Example:
+            User text: "Beli kopi 15 ribu"
+            Output:
             {{
-              "amount": 5000000,
-              "type": "income",
-              "category": "Income",
-              "description": "Gaji",
-              "date": "{datetime.now().strftime('%Y-%m-%d')}"
-            }}"""
+            "amount": 15000,
+            "type": "expense",
+            "category": "Food",
+            "description": "Beli kopi",
+            "date": "{current_date}"
+            }}
+            """
         
         # FIX: Using the new Messages API format
-        bedrock_body = json.dumps({
-            "anthropic_version": "bedrock-2023-05-31",
-            "max_tokens": 1000,
-            "messages": [
-                {
-                    "role": "user",
-                    "content": prompt
-                }
-            ]
-        })
+        # bedrock_body = json.dumps({
+        #     "anthropic_version": "bedrock-2023-05-31",
+        #     "max_tokens": 200,
+        #     "messages": [
+        #         {
+        #             "role": "user",
+        #             "content": prompt
+        #         }
+        #     ]
+        # }) #will be use after quota return
         
         # FIX: Using the Claude 3 Haiku model ID
-        model_id = 'anthropic.claude-3-haiku-20240307-v1:0'
+        # model_id = 'anthropic.claude-3-haiku-20240307-v1:0'
+        # model_id = 'anthropic.claude-haiku-4-5-20251001-v1:0'
         
-        response = bedrock_runtime.invoke_model(body=bedrock_body, modelId=model_id, accept='application/json', contentType='application/json')
-        response_body = json.loads(response.get('body').read())
+        # response = bedrock_runtime.invoke_model(body=bedrock_body, modelId=model_id, accept='application/json', contentType='application/json')
+        # response_body = json.loads(response.get('body').read())
         
         # FIX: Parsing the response from the new Messages API format
-        json_string = response_body['content'][0]['text']
+        # json_string = ""
+        # for block in response_body.get("content", []):
+        #     if block.get("type") == "text":
+        #         json_string += block.get("text", "")
+        # json_string = json_string.strip()
 
-        if json_string.strip().startswith('```json'):
-            json_string = json_string.strip()[7:-3].strip()
+        # if json_string.startswith("```"):
+        #     json_string = json_string.strip("`")
+        #     if json_string.lower().startswith("json"):
+        #         json_string = json_string[4:].strip()
+
+        # temporary groq solution
+        response = client.chat.completions.create(
+            # "llama-3.3-70b-versatile" is excellent for JSON and Logic
+            # model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b", 
+            messages=[
+                {"role": "system", "content": prompt},
+                {"role": "user", "content": user_text}
+            ],
+            temperature=0,
+            response_format={"type": "json_object"} # Forces valid JSON!
+        )
             
-        transaction_data = json.loads(json_string)
-        item = {'userId': user_id, 'transactionId': str(uuid.uuid4()), 'amount': Decimal(str(transaction_data['amount'])), 'type': transaction_data['type'], 'category': transaction_data['category'], 'description': transaction_data.get('description', ''), 'date': transaction_data['date'], 'createdAt': datetime.utcnow().isoformat()}
+        # transaction_data = json.loads(json_string)
+
+        content = response.choices[0].message.content
+        transaction_data = json.loads(content)
+        # item = {
+        #     'userId': user_id, 
+        #     'transactionId': str(uuid.uuid4()), 
+        #     'amount': Decimal(str(transaction_data['amount'])), 
+        #     'type': transaction_data['type'], 
+        #     'category': transaction_data['category'], 
+        #     'description': transaction_data.get('description', ''), 
+        #     'date': transaction_data['date'], 
+        #     'createdAt': datetime.utcnow().isoformat()
+        # }
+        item = {
+            'userId': user_id, 
+            'transactionId': str(uuid.uuid4()), 
+            'amount': Decimal(str(transaction_data['amount'])), 
+            'type': transaction_data['type'], 
+            'category': transaction_data.get('category', 'Other'), 
+            'description': transaction_data.get('description', ''), 
+            'date': transaction_data['date'],
+            'assetId': asset_id, # Store the linked asset ID
+            'createdAt': datetime.utcnow().isoformat()
+        }
         table.put_item(Item=item)
+
+        if asset_id:
+            update_asset_balance(user_id, asset_id, item['amount'], item['type'])
+
         return create_response(201, {'message': 'Transaction processed successfully', 'data': item})
     except Exception as e:
-        print(f"Error in process_transaction_text: {e}")
-        return create_response(500, {'error': 'Could not process transaction text.', 'details': str(e)})
+        # error_msg = str(e)
+
+        # if "Too many tokens per day" in error_msg:
+        #     return create_response(429, {
+        #         "error": "Daily AI quota exceeded. Please try again later.",
+        #         'details': error_msg
+        #     })
+
+        # print(f"Error in process_transaction_text: {e}")
+        # return create_response(500, {
+        #     'error': 'Could not process transaction text.',
+        #     'details': error_msg
+        # })
+        print(f"Error: {str(e)}")
+        return create_response(500, {'error': 'Processing failed', 'details': str(e)})
 
 def get_transactions(event, context):
     try:
@@ -146,7 +267,7 @@ def get_stats(event, context):
         transactions = response.get('Items', [])
         if not transactions:
             return create_response(200, {'monthlySummary': [], 'dailySummary': [], 'categorySummary': []})
-        now = datetime.now()
+        now = datetime.now(WIB)
         monthly_summary_data = defaultdict(lambda: {'income': 0, 'expenses': 0})
         for i in range(6):
             month_key = (now - timedelta(days=i*30)).strftime('%Y-%m')
