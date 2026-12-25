@@ -9,6 +9,12 @@ const formatIDRShort = (value) => {
     return `Rp${value}`;
 };
 
+const formatMobileShort = (value) => {
+    if (value >= 1000000) return `${(value / 1000000).toFixed(1).replace('.0', '')}jt`;
+    if (value >= 1000) return `${Math.round(value / 1000)}k`;
+    return `${value}`;
+};
+
 export default function CalendarView({ transactions }) {
     const today = useMemo(() => new Date(), []);
     const [currentDate, setCurrentDate] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
@@ -129,7 +135,7 @@ export default function CalendarView({ transactions }) {
     const calendarCells = [];
     for (let i = 0; i < firstDayOfMonth; i++) {
         calendarCells.push(
-            <div key={`blank-${i}`} className="border border-stone-100 dark:border-stone-800/60 rounded-xl p-1.5 h-20 sm:h-24 bg-stone-50/60 dark:bg-[#0E1110]/60" />
+            <div key={`blank-${i}`} className="border border-stone-100 dark:border-stone-800/60 rounded-xl p-1 sm:p-1.5 h-14 sm:h-24 bg-stone-50/60 dark:bg-[#0E1110]/60" />
         );
     }
 
@@ -138,13 +144,16 @@ export default function CalendarView({ transactions }) {
         const hasIncome = (dailyIncome.get(day) || 0) > 0;
         const isToday = isCurrentMonth && today.getDate() === day;
         const isSelected = activeDay === day;
+        const intensityPct = expense && maxDailyExpense > 0
+            ? Math.max(18, Math.round((expense / maxDailyExpense) * 100))
+            : 0;
 
         calendarCells.push(
             <button
                 key={day}
                 type="button"
                 onClick={() => setSelectedDay(day)}
-                className={`text-left border rounded-xl p-1.5 sm:p-2 h-20 sm:h-24 flex flex-col transition-all ${getHeatmapBg(expense)} ${
+                className={`relative overflow-hidden text-left border rounded-xl p-1 sm:p-2 h-14 sm:h-24 flex flex-col justify-between transition-all ${getHeatmapBg(expense)} ${
                     isSelected
                         ? 'border-emerald-700 dark:border-emerald-400 ring-2 ring-emerald-600/30'
                         : isToday
@@ -153,21 +162,32 @@ export default function CalendarView({ transactions }) {
                 }`}
             >
                 <div className="flex items-center justify-between w-full">
-                    <span className={`text-xs sm:text-sm font-bold ${
+                    <span className={`text-[11px] sm:text-sm font-bold leading-none ${
                         isSelected || isToday ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-700 dark:text-stone-300'
                     }`}>
                         {day}
                     </span>
                     {hasIncome && (
-                        <span title="Ada pemasukan" className="h-2 w-2 rounded-full bg-emerald-500" />
+                        <span title="Ada pemasukan" className="h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full bg-emerald-500 shrink-0" />
                     )}
                 </div>
+
                 {expense > 0 && (
-                    <div className="mt-auto text-right w-full">
-                        <p className="text-[10px] sm:text-xs font-bold text-[#C85A32] dark:text-[#F08C69] tabular-nums truncate">
+                    <div className="w-full text-center sm:text-right pb-0.5">
+                        <p className="sm:hidden text-[10px] font-bold leading-none tracking-tight text-[#C85A32] dark:text-[#F08C69] tabular-nums">
+                            {formatMobileShort(expense)}
+                        </p>
+                        <p className="hidden sm:block text-xs font-bold text-[#C85A32] dark:text-[#F08C69] tabular-nums truncate">
                             {formatIDRShort(expense)}
                         </p>
                     </div>
+                )}
+
+                {intensityPct > 0 && (
+                    <div
+                        className="absolute bottom-0 left-0 h-[3px] bg-[#C85A32]/75 dark:bg-[#F08C69]/80 rounded-r-full"
+                        style={{ width: `${intensityPct}%` }}
+                    />
                 )}
             </button>
         );
@@ -223,7 +243,7 @@ export default function CalendarView({ transactions }) {
 
             {/* Split Interactive Calendar + Day Detail Panel */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-8 bg-white dark:bg-[#161A18] p-5 sm:p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800">
+                <div className="lg:col-span-8 bg-white dark:bg-[#161A18] p-3.5 sm:p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800">
                     <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
                         <h2 className="text-2xl font-bold text-stone-900 dark:text-stone-100">{monthName} {year}</h2>
                         <div className="flex items-center gap-2">
@@ -255,7 +275,7 @@ export default function CalendarView({ transactions }) {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-7 gap-1.5 sm:gap-2 text-center text-xs font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500 mb-2">
+                    <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-[11px] sm:text-xs font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500 mb-2">
                         <div>Sun</div>
                         <div>Mon</div>
                         <div>Tue</div>
@@ -264,11 +284,11 @@ export default function CalendarView({ transactions }) {
                         <div>Fri</div>
                         <div>Sat</div>
                     </div>
-                    <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+                    <div className="grid grid-cols-7 gap-1 sm:gap-2">
                         {calendarCells}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 mt-4 pt-3 border-t border-stone-100 dark:border-stone-800 text-[11px] text-stone-500 dark:text-stone-400">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 pr-16 sm:pr-0 border-t border-stone-100 dark:border-stone-800 text-[11px] text-stone-500 dark:text-stone-400">
                         <div className="flex items-center gap-1.5">
                             <span>Intensitas belanja:</span>
                             <span className="h-3 w-3 rounded bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700" />
