@@ -112,3 +112,28 @@ export function getCycleRangeForDate(date, config) {
     const prev = new Date(d.getFullYear(), d.getMonth() - 1, 1);
     return getCycleRangeByMonth(prev.getFullYear(), prev.getMonth(), config);
 }
+
+export function getBillDueDateInCycle(dueDay, cycleRange) {
+    const day = clamp(parseInt(dueDay, 10) || 1, 1, 31);
+    const { startDate, endDate } = cycleRange;
+
+    const startMax = getDaysInMonth(startDate.getFullYear(), startDate.getMonth());
+    const inStartMonth = new Date(startDate.getFullYear(), startDate.getMonth(), clamp(day, 1, startMax));
+    if (inStartMonth >= startDate && inStartMonth <= endDate) {
+        return inStartMonth;
+    }
+
+    const endMax = getDaysInMonth(endDate.getFullYear(), endDate.getMonth());
+    const inEndMonth = new Date(endDate.getFullYear(), endDate.getMonth(), clamp(day, 1, endMax));
+    if (inEndMonth >= startDate && inEndMonth <= endDate) {
+        return inEndMonth;
+    }
+
+    return new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+}
+
+export function getDaysUntilDate(targetDate, fromDate = new Date()) {
+    const fromUtc = Date.UTC(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate());
+    const targetUtc = Date.UTC(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
+    return Math.round((targetUtc - fromUtc) / 86400000);
+}

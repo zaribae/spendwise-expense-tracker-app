@@ -1,8 +1,10 @@
 import {
     formatYMD,
+    getBillDueDateInCycle,
     getCycleRangeByMonth,
     getCycleRangeForDate,
     getCycleStartDate,
+    getDaysUntilDate,
     parseCycleConfig,
     serializeCycleConfig,
 } from './cycle';
@@ -53,5 +55,41 @@ describe('cycle config & date calculations', () => {
     test('clamps payday 31 to February last day', () => {
         const cfg = { payday: 31, adjustWeekend: false, overrides: {} };
         expect(formatYMD(getCycleStartDate(2026, 1, cfg))).toBe('2026-02-28');
+    });
+
+    test('resolves bill due date inside active payday cycle across month boundary', () => {
+        const decCycle = {
+            cycleKey: '2026-12',
+            startDate: new Date(2026, 11, 25),
+            endDate: new Date(2027, 0, 24),
+        };
+        const dueJan2 = getBillDueDateInCycle(2, decCycle);
+        expect(formatYMD(dueJan2)).toBe('2027-01-02');
+        expect(getDaysUntilDate(dueJan2, new Date(2026, 11, 26))).toBe(7);
+
+        const dueDec25 = getBillDueDateInCycle(25, decCycle);
+        expect(formatYMD(dueDec25)).toBe('2026-12-25');
+        expect(getDaysUntilDate(dueDec25, new Date(2026, 11, 26))).toBe(-1);
+
+        const calCycle = {
+            cycleKey: '2026-12',
+            startDate: new Date(2026, 11, 1),
+            endDate: new Date(2026, 11, 31),
+        };
+        expect(formatYMD(getBillDueDateInCycle(2, calCycle))).toBe('2026-12-02');
+
+        const febCycle = {
+            cycleKey: '2026-02',
+            startDate: new Date(2026, 1, 25),
+            endDate: new Date(2026, 2, 24),
+        };
+        expect(formatYMD(getBillDueDateInCycle(31, febCycle))).toBe('2026-02-28');
+
+        const shortenedCycle = {
+            cycleKey: '2026-12',
+            startDate: new Date(2026, 11, 25),
+            endDate: new Date(2027, 0, 22),
+        };
+        expect(formatYMD(getBillDueDateInCycle(24, shortenedCycle))).toBe('2027-01-22');
     });
 });

@@ -61,12 +61,12 @@ export default function OverviewCockpit({
     const savingsRate = income > 0 ? Math.max(0, Math.round(((income - expenses) / income) * 100)) : 0;
 
     const unpaidBillsTotal = useMemo(() => {
-        const now = new Date();
-        const currMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const cfg = cycleConfig || parseCycleConfig('1');
+        const { cycleKey } = getCycleRangeForDate(new Date(), cfg);
         return bills
-            .filter((b) => b.isActive && b.lastPaidMonth !== currMonth)
+            .filter((b) => b.isActive && b.lastPaidMonth !== cycleKey)
             .reduce((s, b) => s + Number(b.amount || 0), 0);
-    }, [bills]);
+    }, [bills, cycleConfig]);
     const freeCash = balance - unpaidBillsTotal;
 
     return (

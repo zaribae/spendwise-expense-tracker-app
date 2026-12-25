@@ -2,10 +2,11 @@ import { Bell, CheckCircle2, Pause, Play, Plus, Repeat, Trash2, X } from 'lucide
 import { useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
 import { formatIDR, getCategoryMeta } from '../utils/categories';
+import { getBillDueDateInCycle, getCycleRangeForDate, getDaysUntilDate, parseCycleConfig } from '../utils/cycle';
 
 const BILL_CATEGORIES = ['Housing', 'Utilities', 'Entertainment', 'Education', 'Health', 'Insurance', 'Other'];
 
-export default function RecurringBills({ bills = [], assets = [], onCreate, onUpdate, onPay, onDelete }) {
+export default function RecurringBills({ bills = [], assets = [], cycleConfig, onCreate, onUpdate, onPay, onDelete }) {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [name, setName] = useState('');
     const [amount, setAmount] = useState('');
@@ -14,8 +15,12 @@ export default function RecurringBills({ bills = [], assets = [], onCreate, onUp
     const [assetId, setAssetId] = useState(() => (assets[0]?.assetId || ''));
 
     const now = new Date();
-    const currMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const todayDay = now.getDate();
+    const cycleRange = useMemo(
+        () => getCycleRangeForDate(now, cycleConfig || parseCycleConfig('1')),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [cycleConfig]
+    );
+    const activeCycleKey = cycleRange.cycleKey;
 
     const summary = useMemo(() => {
         let totalActive = 0;
@@ -24,10 +29,15 @@ export default function RecurringBills({ bills = [], assets = [], onCreate, onUp
             if (!b.isActive) return;
             const amt = Number(b.amount || 0);
             totalActive += amt;
-            if (b.lastPaidMonth !== currMonth) totalUnpaid += amt;
+            if (b.lastPaidMonth !== activeCycleKey) totalUnpaid += amt;
         });
         return { totalActive, totalUnpaid };
-    }, [bills, currMonth]);
+    }, [bills, activeCycleKey]);
+
+    const sortedBills = useMemo(
+        () => [...bills].sort((a, b) => getBillDueDateInCycle(a.dueDay, cycleRange) - getBillDueDateInCycle(b.dueDay, cycleRange)),
+        [bills, cycleRange]
+    );
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -67,7 +77,7 @@ export default function RecurringBills({ bills = [], assets = [], onCreate, onUp
                 <div className="flex flex-wrap items-start justify-between gap-4 relative z-10">
                     <div>
                         <div className="flex items-center gap-2">
-                            <p className="text-xs font-bold uppercase tracking-wider text-emerald-200/80">Tagihan Rutin Bulan Ini</p>
+                            <p className="text-xs font-bold uppercase tracking-wider text-emerald-200/80">Tagihan Rutin Siklus Ini</p>
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-emerald-100">
                                 <Bell className="h-3 w-3" /> Telegram H-3 Aktif
                             </span>
@@ -165,13 +175,15 @@ export default function RecurringBills({ bills = [], assets = [], onCreate, onUp
 
             {/* Bills Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {bills.length > 0 ? bills.map((bill) => {
+                {sortedBills.length > 0 ? sortedBills.map((bill) => {
                     const meta = getCategoryMeta(bill.category, 'expense');
                     const Icon = meta.icon;
-                    const isPaidThisMonth = bill.lastPaidMonth === currMonth;
-                    const diffDays = Number(bill.dueDay) - todayDay;
-                    const dueLabel = isPaidThisMonth
-                        ? 'Lunas Bulan Ini'
+                    const isPaidThisCycle = bill.lastPaidMonth === activeCycleKey;
+                    const dueDate = getBillDueDateInCycle(bill.dueDay, cycleRange);
+                    const diffDays = getDaysUntilDate(dueDate, now);
+                    const dueDateText = dueDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+                    const dueLabel = isPaidThisCycle
+                        ? 'Lunas Siklus Ini'
                         : diffDays === 0
                             ? 'Jatuh Tempo Hari Ini'
                             : diffDays > 0
@@ -193,12 +205,12 @@ export default function RecurringBills({ bills = [], assets = [], onCreate, onUp
                                     <div>
                                         <h4 className="font-bold text-stone-900 dark:text-stone-100">{bill.name}</h4>
                                         <p className="text-xs text-stone-400 dark:text-stone-500">
-                                            Tiap tgl {bill.dueDay} &bull; {bill.category}
+                                            Jatuh tempo {dueDateText} &bull; {bill.category}
                                         </p>
                                     </div>
                                 </div>
                                 <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                                    isPaidThisMonth
+                                    isPaidThisCycle
                                         ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
                                         : diffDays <= 3
                                             ? 'bg-orange-100 dark:bg-orange-950 text-[#C85A32] dark:text-[#F08C69]'
@@ -215,16 +227,16 @@ export default function RecurringBills({ bills = [], assets = [], onCreate, onUp
                             <div className="flex items-center justify-between pt-2 border-t border-stone-100 dark:border-stone-800">
                                 <button
                                     type="button"
-                                    disabled={isPaidThisMonth || !bill.isActive}
-                                    onClick={() => onPay(bill.billId, bill.assetId || null)}
+                                    disabled={isPaidThisCycle || !bill.isActive}
+                                    onClick={() => onPay(bill.billId, bill.assetId || null, activeCycleKey)}
                                     className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors ${
-                                        isPaidThisMonth
+                                        isPaidThisCycle
                                             ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 cursor-default'
                                             : 'bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 text-white disabled:opacity-40'
                                     }`}
                                 >
                                     <CheckCircle2 className="h-3.5 w-3.5" />
-                                    {isPaidThisMonth ? 'Sudah Dibayar' : 'Bayar Sekarang'}
+                                    {isPaidThisCycle ? 'Sudah Dibayar' : 'Bayar Sekarang'}
                                 </button>
 
                                 <div className="flex items-center gap-1">

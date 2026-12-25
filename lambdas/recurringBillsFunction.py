@@ -3,7 +3,7 @@ import json
 import os
 import urllib.request
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 import boto3
 from boto3.dynamodb.conditions import Attr, Key
@@ -64,10 +64,22 @@ def run_scheduled_reminders():
 
     due_by_user = {}
     for b in bills:
-        if b.get('lastPaidMonth') == curr_month:
+        # shortcut: uses calendar next-due window without querying Cognito custom:payday per user; upgrade if per-user cycle overrides need custom reminder timing
+        due_day_raw = max(1, min(31, int(b.get('dueDay', 1))))
+        this_month_due = date(today_wib.year, today_wib.month, min(max_day, due_day_raw))
+        if this_month_due >= today_wib:
+            target_date = this_month_due
+        else:
+            next_year = today_wib.year + (1 if today_wib.month == 12 else 0)
+            next_month = 1 if today_wib.month == 12 else today_wib.month + 1
+            next_max_day = calendar.monthrange(next_year, next_month)[1]
+            target_date = date(next_year, next_month, min(next_max_day, due_day_raw))
+
+        target_month = target_date.strftime('%Y-%m')
+        if b.get('lastPaidMonth') in (curr_month, target_month):
             continue
-        due_day = min(max_day, max(1, int(b.get('dueDay', 1))))
-        days_left = due_day - today_wib.day
+
+        days_left = (target_date - today_wib).days
         if 0 <= days_left <= 3:
             due_by_user.setdefault(b['userId'], []).append((b, days_left))
 
@@ -153,7 +165,7 @@ def lambda_handler(event, context):
             now_wib = datetime.now(WIB)
 
             if body.get('action') == 'pay':
-                curr_month = now_wib.strftime('%Y-%m')
+                paid_cycle = (body.get('cycleKey') or '').strip() or now_wib.strftime('%Y-%m')
                 today_str = now_wib.strftime('%Y-%m-%d')
                 amount = Decimal(str(existing.get('amount', 0)))
                 asset_id = body.get('assetId') or existing.get('assetId') or None
@@ -161,7 +173,7 @@ def lambda_handler(event, context):
                 bills_table.update_item(
                     Key={'userId': user_id, 'billId': bill_id},
                     UpdateExpression='SET lastPaidMonth = :m',
-                    ExpressionAttributeValues={':m': curr_month},
+                    ExpressionAttributeValues={':m': paid_cycle},
                 )
                 transactions_table.put_item(Item={
                     'userId': user_id,
@@ -189,7 +201,7 @@ def lambda_handler(event, context):
                             'amount': new_bal,
                             'userId': user_id,
                         })
-                existing['lastPaidMonth'] = curr_month
+                existing['lastPaidMonth'] = paid_cycle
                 return create_response(200, existing)
 
             is_active = body.get('isActive', existing.get('isActive', True))

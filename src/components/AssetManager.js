@@ -286,8 +286,8 @@ export default function AssetManager({ assets, onAdd, onUpdate, onDelete, onTran
                 <div className="lg:col-span-2 rounded-3xl p-6 md:p-8 shadow-lg bg-gradient-to-br from-[#0B3D2C] via-[#0F5132] to-[#0A2E21] text-white flex flex-col justify-between relative overflow-hidden">
                     <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-400/10 blur-2xl pointer-events-none" />
 
-                    <div className="flex flex-col sm:flex-row justify-between items-start gap-4 mb-6 relative z-10">
-                        <div>
+                    <div className="flex flex-wrap justify-between items-start gap-3 mb-6 relative z-10">
+                        <div className="min-w-0">
                             <div className="flex items-center gap-2 mb-1">
                                 <p className="text-xs font-bold text-emerald-200/80 uppercase tracking-wider">Total Net Worth</p>
                                 <button
@@ -300,7 +300,7 @@ export default function AssetManager({ assets, onAdd, onUpdate, onDelete, onTran
                                     {hideBalance ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                                 </button>
                             </div>
-                            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white tracking-tight tabular-nums">
+                            <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight tabular-nums">
                                 {displayAmount(totalNetWorth)}
                             </h2>
 
@@ -320,7 +320,7 @@ export default function AssetManager({ assets, onAdd, onUpdate, onDelete, onTran
                                 </div>
                             )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <div className="flex flex-wrap items-center gap-2">
                             {onTransfer && assets.length >= 2 && (
                                 <button
                                     type="button"
@@ -334,7 +334,7 @@ export default function AssetManager({ assets, onAdd, onUpdate, onDelete, onTran
                                         });
                                         setIsTransferOpen(true);
                                     }}
-                                    className="px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl font-bold transition-all flex items-center gap-2 text-sm"
+                                    className="px-3.5 py-2 whitespace-nowrap bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl font-bold transition-all flex items-center gap-2 text-sm"
                                 >
                                     <ArrowLeftRight size={16} /> Transfer
                                 </button>
@@ -342,7 +342,7 @@ export default function AssetManager({ assets, onAdd, onUpdate, onDelete, onTran
                             <button
                                 type="button"
                                 onClick={() => { setIsFormVisible(true); setSelectedAsset(null); setFormData({ name: '', amount: '', category: 'Cash', description: '' }); }}
-                                className="flex-shrink-0 px-5 py-2.5 bg-white text-emerald-950 hover:bg-emerald-50 rounded-xl font-bold shadow-sm transition-all flex items-center gap-2 text-sm"
+                                className="px-4 py-2 whitespace-nowrap bg-white text-emerald-950 hover:bg-emerald-50 rounded-xl font-bold shadow-sm transition-all flex items-center gap-2 text-sm"
                             >
                                 <Plus size={18} /> Tambah Aset
                             </button>

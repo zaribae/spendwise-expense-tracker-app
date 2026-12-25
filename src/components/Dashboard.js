@@ -378,9 +378,9 @@ export default function Dashboard({ user }) {
         } catch (e) { /* handled */ }
     };
 
-    const handlePayBill = async (billId, assetId) => {
+    const handlePayBill = async (billId, assetId, cycleKey) => {
         try {
-            await handleApiCall('PUT', `/recurring-bills/${billId}`, { action: 'pay', assetId });
+            await handleApiCall('PUT', `/recurring-bills/${billId}`, { action: 'pay', assetId, cycleKey });
             fetchData();
             showToast('Tagihan dibayar & dicatat ke transaksi.');
         } catch (e) { /* handled */ }
@@ -553,6 +553,7 @@ export default function Dashboard({ user }) {
                             <RecurringBills
                                 bills={bills}
                                 assets={assets}
+                                cycleConfig={cycleConfig}
                                 onCreate={handleCreateBill}
                                 onUpdate={handleUpdateBill}
                                 onPay={handlePayBill}
