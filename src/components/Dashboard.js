@@ -18,6 +18,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import Swal from 'sweetalert2';
 
+import { parseCycleConfig, serializeCycleConfig } from '../utils/cycle';
 import AIChat from './AIChat';
 import AssetManager from './AssetManager';
 import BudgetManager from './BudgetManager';
@@ -69,6 +70,7 @@ export default function Dashboard({ user }) {
     const [activeTab, setActiveTab] = useState('overview');
     const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
     const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+    const [cycleConfig, setCycleConfig] = useState(() => parseCycleConfig(user['custom:payday']));
 
     const [chatMessages, setChatMessages] = useState([
         { role: 'assistant', content: 'Hello! I am your AI Financial Advisor. Ask me anything about your spending!' }
@@ -193,12 +195,15 @@ export default function Dashboard({ user }) {
 
     const handleUpdateSettings = async (settings) => {
         try {
+            const normalized = parseCycleConfig(serializeCycleConfig(settings));
+            const serialized = serializeCycleConfig(normalized);
             await updateUserAttribute({
                 userAttribute: {
                     attributeKey: 'custom:payday',
-                    value: String(settings.payday)
+                    value: serialized
                 }
             });
+            setCycleConfig(normalized);
             fetchData();
             showToast('Siklus budget berhasil diperbarui.');
         } catch (error) {
@@ -337,7 +342,7 @@ export default function Dashboard({ user }) {
                                     assets={assets}
                                     budgets={budgets}
                                     transactions={transactions}
-                                    user={user}
+                                    cycleConfig={cycleConfig}
                                     onOpenQuickAdd={() => setIsQuickAddOpen(true)}
                                     onNavigate={selectTab}
                                 />
@@ -400,7 +405,8 @@ export default function Dashboard({ user }) {
                                 transactions={transactions}
                                 onSetBudget={handleSetBudget}
                                 onDeleteBudget={handleDeleteBudget}
-                                user={user}
+                                cycleConfig={cycleConfig}
+                                onUpdateSettings={handleUpdateSettings}
                             />
                         )}
                         {activeTab === 'assets' && (
@@ -420,7 +426,7 @@ export default function Dashboard({ user }) {
                         {activeTab === 'profile' && (
                             <UserProfile
                                 user={user}
-                                transactions={transactions}
+                                cycleConfig={cycleConfig}
                                 onUpdateSettings={handleUpdateSettings}
                             />
                         )}

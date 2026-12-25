@@ -1,29 +1,43 @@
 // src/components/UserProfile.js
 import { get, post } from 'aws-amplify/api';
 import { fetchAuthSession } from 'aws-amplify/auth';
-import { CalendarClock, Download, Send, User } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { CalendarClock, Download, Plus, Send, Trash2, User } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
+import { getCycleRangeForDate, parseCycleConfig, toMonthKey } from '../utils/cycle';
 
-export default function UserProfile({ user, onUpdateSettings }) {
-    const [payday, setPayday] = useState(user['custom:payday'] || '1');
+export default function UserProfile({ user, cycleConfig, onUpdateSettings }) {
+    const initialConfig = useMemo(
+        () => cycleConfig || parseCycleConfig(user['custom:payday']),
+        [cycleConfig, user]
+    );
+
+    const [payday, setPayday] = useState(String(initialConfig.payday));
+    const [adjustWeekend, setAdjustWeekend] = useState(initialConfig.adjustWeekend);
+    const [overrides, setOverrides] = useState(initialConfig.overrides);
+    const [overrideMonth, setOverrideMonth] = useState(() => {
+        const now = new Date();
+        return toMonthKey(now.getFullYear(), now.getMonth());
+    });
+    const [overrideDay, setOverrideDay] = useState('');
     const [isExporting, setIsExporting] = useState(false);
 
-    const { cycleStartDate, cycleEndDate } = useMemo(() => {
-        const now = new Date();
-        let year = now.getFullYear();
-        let month = now.getMonth();
+    useEffect(() => {
+        setPayday(String(initialConfig.payday));
+        setAdjustWeekend(initialConfig.adjustWeekend);
+        setOverrides(initialConfig.overrides);
+    }, [initialConfig]);
 
-        let startDate, endDate;
-        if (now.getDate() >= payday) {
-            startDate = new Date(year, month, payday);
-            endDate = new Date(year, month + 1, payday - 1);
-        } else {
-            startDate = new Date(year, month - 1, payday);
-            endDate = new Date(year, month, payday - 1);
-        }
-        return { cycleStartDate: startDate, cycleEndDate: endDate };
-    }, [payday]);
+    const draftConfig = useMemo(() => ({
+        payday: parseInt(payday, 10) || 1,
+        adjustWeekend,
+        overrides,
+    }), [payday, adjustWeekend, overrides]);
+
+    const { startDate: cycleStartDate, endDate: cycleEndDate } = useMemo(
+        () => getCycleRangeForDate(new Date(), draftConfig),
+        [draftConfig]
+    );
 
     const handleSecureExport = async () => {
         setIsExporting(true);
@@ -91,9 +105,26 @@ export default function UserProfile({ user, onUpdateSettings }) {
         return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     };
 
-    const handleSaveSettings = () => {
-        onUpdateSettings({ payday: parseInt(payday, 10) });
+    const handleAddOverride = () => {
+        const day = parseInt(overrideDay, 10);
+        if (!overrideMonth || Number.isNaN(day) || day < 1 || day > 31) return;
+        setOverrides((prev) => ({ ...prev, [overrideMonth]: day }));
+        setOverrideDay('');
     };
+
+    const handleRemoveOverride = (monthKey) => {
+        setOverrides((prev) => {
+            const next = { ...prev };
+            delete next[monthKey];
+            return next;
+        });
+    };
+
+    const handleSaveSettings = () => {
+        onUpdateSettings(draftConfig);
+    };
+
+    const sortedOverrides = Object.entries(overrides).sort((a, b) => b[0].localeCompare(a[0]));
 
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-fade-in">
@@ -116,34 +147,103 @@ export default function UserProfile({ user, onUpdateSettings }) {
                 </div>
             </div>
 
-            <div className="bg-white dark:bg-[#161A18] p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800">
-                <div className="flex items-center gap-3 mb-4">
+            <div className="bg-white dark:bg-[#161A18] p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800 space-y-5">
+                <div className="flex items-center gap-3">
                     <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400">
                         <CalendarClock className="h-5 w-5" />
                     </div>
-                    <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100">Financial Settings</h2>
+                    <div>
+                        <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100">Financial Settings</h2>
+                        <p className="text-xs text-stone-500 dark:text-stone-400">
+                            Siklus aktif: <span className="font-semibold text-emerald-700 dark:text-emerald-400">{formatDate(cycleStartDate)} – {formatDate(cycleEndDate)}</span>
+                        </p>
+                    </div>
                 </div>
-                <p className="text-sm text-stone-500 dark:text-stone-400 mb-4">
-                    Set the day your financial month starts (e.g., your payday).
-                </p>
-                <div className="flex flex-wrap items-center gap-3">
-                    <label className="text-sm font-medium text-stone-700 dark:text-stone-300">Cycle Start Day:</label>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <label className="text-sm font-medium text-stone-700 dark:text-stone-300">Tanggal Gajian Default:</label>
                     <input
                         type="number"
                         min="1"
                         max="31"
                         value={payday}
                         onChange={e => setPayday(e.target.value)}
-                        className="w-20 p-2.5 border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50 dark:bg-[#0E1110] text-stone-900 dark:text-stone-100 tabular-nums focus:ring-2 focus:ring-emerald-600 outline-none"
+                        className="w-20 p-2 border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50 dark:bg-[#0E1110] text-stone-900 dark:text-stone-100 tabular-nums focus:ring-2 focus:ring-emerald-600 outline-none"
                     />
-                    <button
-                        type="button"
-                        onClick={handleSaveSettings}
-                        className="px-4 py-2.5 bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold rounded-xl transition-colors shadow-sm"
-                    >
-                        Save
-                    </button>
                 </div>
+
+                <label className="flex items-start gap-3 cursor-pointer p-3 rounded-xl bg-stone-50 dark:bg-[#0E1110] border border-stone-200/70 dark:border-stone-800">
+                    <input
+                        type="checkbox"
+                        checked={adjustWeekend}
+                        onChange={(e) => setAdjustWeekend(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 accent-emerald-700 rounded"
+                    />
+                    <span className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed">
+                        <strong className="block text-stone-900 dark:text-stone-100">Majukan ke Jumat jika jatuh di Sabtu/Minggu</strong>
+                        Otomatis geser tanggal gajian ke hari Jumat sebelumnya saat akhir pekan.
+                    </span>
+                </label>
+
+                <div className="space-y-2.5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+                        Override Bulan Tertentu
+                    </p>
+                    <div className="flex items-center gap-2">
+                        <input
+                            type="month"
+                            value={overrideMonth}
+                            onChange={(e) => setOverrideMonth(e.target.value)}
+                            className="flex-1 p-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50 dark:bg-[#0E1110] text-stone-900 dark:text-stone-100 outline-none"
+                        />
+                        <input
+                            type="number"
+                            min="1"
+                            max="31"
+                            placeholder="Tgl"
+                            value={overrideDay}
+                            onChange={(e) => setOverrideDay(e.target.value)}
+                            className="w-16 p-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50 dark:bg-[#0E1110] text-stone-900 dark:text-stone-100 tabular-nums outline-none"
+                        />
+                        <button
+                            type="button"
+                            onClick={handleAddOverride}
+                            aria-label="Add cycle override"
+                            className="p-2 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:bg-stone-800"
+                        >
+                            <Plus className="h-4 w-4" />
+                        </button>
+                    </div>
+
+                    {sortedOverrides.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                            {sortedOverrides.map(([monthKey, day]) => (
+                                <span
+                                    key={monthKey}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 tabular-nums"
+                                >
+                                    {monthKey}: Tgl {day}
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRemoveOverride(monthKey)}
+                                        aria-label={`Remove override ${monthKey}`}
+                                        className="text-emerald-700/70 hover:text-red-600"
+                                    >
+                                        <Trash2 className="h-3 w-3" />
+                                    </button>
+                                </span>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
+                <button
+                    type="button"
+                    onClick={handleSaveSettings}
+                    className="w-full px-4 py-2.5 bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold rounded-xl transition-colors shadow-sm"
+                >
+                    Simpan Pengaturan Siklus
+                </button>
             </div>
 
             <div className="bg-white dark:bg-[#161A18] p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800">

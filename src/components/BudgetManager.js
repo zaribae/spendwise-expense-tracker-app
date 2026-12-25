@@ -1,39 +1,28 @@
 // src/components/BudgetManager.js
-import { Check, ChevronLeft, ChevronRight, Plus, ShieldCheck, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Pencil, Plus, ShieldCheck, X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
 import { formatIDR, getCategoryMeta } from '../utils/categories';
+import { formatYMD, getCycleRangeByMonth, getCycleRangeForDate, parseCycleConfig } from '../utils/cycle';
 
 const expenseCategories = ['Food', 'Transport', 'Housing', 'Utilities', 'Entertainment', 'Health', 'Shopping', 'Education', 'Investment', 'Savings', 'Emergency Fund', 'Other'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export default function BudgetManager({ budgets, transactions, onSetBudget, onDeleteBudget, user }) {
-    const [currentDate, setCurrentDate] = useState(new Date());
+export default function BudgetManager({ budgets, transactions, onSetBudget, onDeleteBudget, cycleConfig, onUpdateSettings }) {
+    const cfg = useMemo(() => cycleConfig || parseCycleConfig('1'), [cycleConfig]);
+    const initialCycle = useMemo(() => getCycleRangeForDate(new Date(), cfg), [cfg]);
+
+    const [viewedMonth, setViewedMonth] = useState({ year: initialCycle.year, monthIndex: initialCycle.monthIndex });
     const [editingCategory, setEditingCategory] = useState(null);
     const [editAmount, setEditAmount] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
+    const [isEditingCycleDay, setIsEditingCycleDay] = useState(false);
+    const [cycleDayInput, setCycleDayInput] = useState('');
 
-    const payday = parseInt(user['custom:payday'] || '1', 10);
-
-    const { cycleStartDate, cycleEndDate, cycleMonthString } = useMemo(() => {
-        const year = currentDate.getFullYear();
-        const month = currentDate.getMonth();
-
-        let startDate, endDate;
-        if (currentDate.getDate() >= payday) {
-            startDate = new Date(year, month, payday);
-            endDate = new Date(year, month + 1, payday - 1);
-        } else {
-            startDate = new Date(year, month - 1, payday);
-            endDate = new Date(year, month, payday - 1);
-        }
-
-        return {
-            cycleStartDate: startDate,
-            cycleEndDate: endDate,
-            cycleMonthString: startDate.toISOString().slice(0, 7)
-        };
-    }, [currentDate, payday]);
+    const { startDate: cycleStartDate, endDate: cycleEndDate, cycleKey: cycleMonthString } = useMemo(
+        () => getCycleRangeByMonth(viewedMonth.year, viewedMonth.monthIndex, cfg),
+        [viewedMonth.year, viewedMonth.monthIndex, cfg]
+    );
 
     const { remainingDays, cyclePacePercent } = useMemo(() => {
         const now = new Date();
@@ -51,11 +40,10 @@ export default function BudgetManager({ budgets, transactions, onSetBudget, onDe
 
     const monthlyExpenses = useMemo(() => {
         const expenses = {};
+        const startStr = formatYMD(cycleStartDate);
+        const endStr = formatYMD(cycleEndDate);
         transactions
-            .filter(t => {
-                const transactionDate = new Date(t.date + 'T00:00:00Z');
-                return t.type === 'expense' && transactionDate >= cycleStartDate && transactionDate <= cycleEndDate;
-            })
+            .filter(t => t.type === 'expense' && t.date >= startStr && t.date <= endStr)
             .forEach(t => {
                 expenses[t.category] = (expenses[t.category] || 0) + t.amount;
             });
@@ -101,12 +89,34 @@ export default function BudgetManager({ budgets, transactions, onSetBudget, onDe
 
     const handlePrevCycle = () => {
         setEditingCategory(null);
-        setCurrentDate(d => new Date(d.getFullYear(), d.getMonth() - 1, d.getDate()));
+        setIsEditingCycleDay(false);
+        const prev = new Date(viewedMonth.year, viewedMonth.monthIndex - 1, 1);
+        setViewedMonth({ year: prev.getFullYear(), monthIndex: prev.getMonth() });
     };
 
     const handleNextCycle = () => {
         setEditingCategory(null);
-        setCurrentDate(d => new Date(d.getFullYear(), d.getMonth() + 1, d.getDate()));
+        setIsEditingCycleDay(false);
+        const next = new Date(viewedMonth.year, viewedMonth.monthIndex + 1, 1);
+        setViewedMonth({ year: next.getFullYear(), monthIndex: next.getMonth() });
+    };
+
+    const handleSaveCycleOverride = () => {
+        const day = parseInt(cycleDayInput, 10);
+        if (Number.isNaN(day) || day < 1 || day > 31 || !onUpdateSettings) return;
+        onUpdateSettings({
+            ...cfg,
+            overrides: { ...(cfg.overrides || {}), [cycleMonthString]: day },
+        });
+        setIsEditingCycleDay(false);
+    };
+
+    const handleClearCycleOverride = () => {
+        if (!onUpdateSettings) return;
+        const nextOverrides = { ...(cfg.overrides || {}) };
+        delete nextOverrides[cycleMonthString];
+        onUpdateSettings({ ...cfg, overrides: nextOverrides });
+        setIsEditingCycleDay(false);
     };
 
     const startEditing = (category, currentAmount) => {
@@ -164,9 +174,52 @@ export default function BudgetManager({ budgets, transactions, onSetBudget, onDe
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-5 relative z-10">
                     <div>
                         <p className="text-xs font-bold uppercase tracking-wider text-emerald-200/80">Smart Budget Cockpit</p>
-                        <p className="text-sm font-semibold text-emerald-100 mt-0.5">
-                            {formatDateRange(cycleStartDate, cycleEndDate)}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                            <p className="text-sm font-semibold text-emerald-100">
+                                {formatDateRange(cycleStartDate, cycleEndDate)}
+                            </p>
+                            {onUpdateSettings && !isEditingCycleDay && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setCycleDayInput(String(cycleStartDate.getDate()));
+                                        setIsEditingCycleDay(true);
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-emerald-100 transition-colors"
+                                >
+                                    <Pencil className="h-3 w-3" />
+                                    Ubah tgl mulai
+                                </button>
+                            )}
+                        </div>
+                        {isEditingCycleDay && (
+                            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                                <span className="text-xs text-emerald-100">Mulai tgl:</span>
+                                <input
+                                    type="number"
+                                    min="1"
+                                    max="31"
+                                    value={cycleDayInput}
+                                    onChange={(e) => setCycleDayInput(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') handleSaveCycleOverride();
+                                        if (e.key === 'Escape') setIsEditingCycleDay(false);
+                                    }}
+                                    className="w-16 px-2 py-1 text-xs rounded-lg bg-white text-stone-900 font-bold tabular-nums outline-none"
+                                />
+                                <button type="button" onClick={handleSaveCycleOverride} aria-label="Save cycle day" className="p-1 rounded-lg bg-emerald-400 text-emerald-950 font-bold">
+                                    <Check className="h-3.5 w-3.5" />
+                                </button>
+                                {cfg.overrides?.[cycleMonthString] !== undefined && (
+                                    <button type="button" onClick={handleClearCycleOverride} className="px-2 py-1 text-[11px] rounded-lg bg-white/15 text-white hover:bg-white/25">
+                                        Reset Default
+                                    </button>
+                                )}
+                                <button type="button" onClick={() => setIsEditingCycleDay(false)} aria-label="Cancel cycle edit" className="p-1 rounded-lg bg-white/10 text-white">
+                                    <X className="h-3.5 w-3.5" />
+                                </button>
+                            </div>
+                        )}
                     </div>
                     <div className="flex items-center gap-2">
                         <button

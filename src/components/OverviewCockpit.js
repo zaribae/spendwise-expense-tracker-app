@@ -1,13 +1,14 @@
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, PieChart, Sparkles, Wallet } from 'lucide-react';
 import { useMemo } from 'react';
 import { formatIDR } from '../utils/categories';
+import { formatYMD, getCycleRangeForDate, parseCycleConfig } from '../utils/cycle';
 
 export default function OverviewCockpit({
     stats,
     assets = [],
     budgets = [],
     transactions = [],
-    user = {},
+    cycleConfig,
     onOpenQuickAdd,
     onNavigate,
 }) {
@@ -22,34 +23,20 @@ export default function OverviewCockpit({
     );
 
     const budgetWatchlist = useMemo(() => {
-        const payday = parseInt(user['custom:payday'] || '1', 10);
-        const now = new Date();
-        const year = now.getFullYear();
-        const month = now.getMonth();
-
-        let startDate, endDate;
-        if (now.getDate() >= payday) {
-            startDate = new Date(year, month, payday);
-            endDate = new Date(year, month + 1, payday - 1);
-        } else {
-            startDate = new Date(year, month - 1, payday);
-            endDate = new Date(year, month, payday - 1);
-        }
-
-        const cycleMonthString = startDate.toISOString().slice(0, 7);
+        const cfg = cycleConfig || parseCycleConfig('1');
+        const { startDate, endDate, cycleKey } = getCycleRangeForDate(new Date(), cfg);
+        const startStr = formatYMD(startDate);
+        const endStr = formatYMD(endDate);
         const spentByCategory = {};
 
         transactions
-            .filter((t) => {
-                const d = new Date(t.date + 'T00:00:00Z');
-                return t.type === 'expense' && d >= startDate && d <= endDate;
-            })
+            .filter((t) => t.type === 'expense' && t.date >= startStr && t.date <= endStr)
             .forEach((t) => {
                 spentByCategory[t.category] = (spentByCategory[t.category] || 0) + t.amount;
             });
 
         return budgets
-            .filter((b) => b.monthCategory?.startsWith(`${cycleMonthString}-`) && b.amount > 0)
+            .filter((b) => b.monthCategory?.startsWith(`${cycleKey}-`) && b.amount > 0)
             .map((b) => {
                 const category = b.category || b.monthCategory.slice(8);
                 const spent = spentByCategory[category] || 0;
@@ -58,7 +45,7 @@ export default function OverviewCockpit({
             })
             .sort((a, b) => b.percent - a.percent)
             .slice(0, 3);
-    }, [budgets, transactions, user]);
+    }, [budgets, transactions, cycleConfig]);
 
     const formatDate = (dateString) => {
         if (!dateString) return '';
