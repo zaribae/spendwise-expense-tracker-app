@@ -584,6 +584,8 @@ export default function Dashboard({ user }) {
                             <UserProfile
                                 user={user}
                                 cycleConfig={cycleConfig}
+                                transactions={transactions}
+                                assets={assets}
                                 onUpdateSettings={handleUpdateSettings}
                             />
                         )}

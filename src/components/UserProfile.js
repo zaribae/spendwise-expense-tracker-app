@@ -1,12 +1,18 @@
 // src/components/UserProfile.js
-import { get, post } from 'aws-amplify/api';
+import { post } from 'aws-amplify/api';
 import { fetchAuthSession } from 'aws-amplify/auth';
-import { CalendarClock, Download, Plus, Send, Trash2, User } from 'lucide-react';
+import { CalendarClock, Download, FileSpreadsheet, Plus, Send, Trash2, User } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
 import { getCycleRangeForDate, parseCycleConfig, toMonthKey } from '../utils/cycle';
+import {
+    buildCycleOptions,
+    downloadCsvReport,
+    downloadExcelReport,
+    filterTransactionsForExport,
+} from '../utils/exportReport';
 
-export default function UserProfile({ user, cycleConfig, onUpdateSettings }) {
+export default function UserProfile({ user, cycleConfig, transactions = [], assets = [], onUpdateSettings }) {
     const initialConfig = useMemo(
         () => cycleConfig || parseCycleConfig(user['custom:payday']),
         [cycleConfig, user]
@@ -39,34 +45,44 @@ export default function UserProfile({ user, cycleConfig, onUpdateSettings }) {
         [draftConfig]
     );
 
-    const handleSecureExport = async () => {
+    const cycleOptions = useMemo(() => buildCycleOptions(draftConfig, 12), [draftConfig]);
+    const [selectedCycleId, setSelectedCycleId] = useState(() => cycleOptions[0]?.id || 'ALL');
+
+    useEffect(() => {
+        if (!cycleOptions.some((o) => o.id === selectedCycleId)) {
+            setSelectedCycleId(cycleOptions[0]?.id || 'ALL');
+        }
+    }, [cycleOptions, selectedCycleId]);
+
+    const selectedCycleOption = useMemo(
+        () => cycleOptions.find((o) => o.id === selectedCycleId) || cycleOptions[0],
+        [cycleOptions, selectedCycleId]
+    );
+
+    const exportTransactions = useMemo(
+        () => filterTransactionsForExport(transactions, selectedCycleOption),
+        [transactions, selectedCycleOption]
+    );
+
+    const handleExport = async (format) => {
+        if (exportTransactions.length === 0) return;
         setIsExporting(true);
         try {
-            const session = await fetchAuthSession();
-            const authToken = session.tokens?.idToken?.toString();
-
-            const response = await get({
-                apiName: 'ExpenseTrackerAPI',
-                path: '/transactions/export',
-                options: { headers: { Authorization: authToken } }
-            }).response;
-
-            const data = await response.body.json();
-
-            if (data.downloadUrl) {
-                const a = document.createElement('a');
-                a.href = data.downloadUrl;
-                a.setAttribute('download', '');
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-
-                Swal.fire('Berhasil!', 'Laporan transaksi Anda sedang diunduh.', 'success');
+            const payload = {
+                transactions: exportTransactions,
+                assets,
+                periodLabel: selectedCycleOption?.label || 'Semua Transaksi',
+                userName: user?.name || '',
+                fileName: `DompetHub_${selectedCycleOption?.fileSlug || 'Laporan'}.${format}`,
+            };
+            if (format === 'xlsx') {
+                await downloadExcelReport(payload);
             } else {
-                throw new Error("Download URL not found in response");
+                downloadCsvReport(payload);
             }
+            Swal.fire('Berhasil!', `Laporan ${format.toUpperCase()} (${exportTransactions.length} transaksi) berhasil diunduh.`, 'success');
         } catch (error) {
-            console.error("Export Error:", error);
+            console.error('Export Error:', error);
             Swal.fire('Error', 'Gagal mengekspor data. Silakan coba lagi.', 'error');
         } finally {
             setIsExporting(false);
@@ -276,28 +292,59 @@ export default function UserProfile({ user, cycleConfig, onUpdateSettings }) {
                 </button>
             </div>
 
-            <div className="bg-white dark:bg-[#161A18] p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800">
-                <div className="flex items-center gap-3 mb-4">
+            <div className="bg-white dark:bg-[#161A18] p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800 space-y-4">
+                <div className="flex items-center gap-3">
                     <div className="p-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
                         <Download className="h-5 w-5" />
                     </div>
-                    <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100">Export Transactions</h2>
+                    <div>
+                        <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100">Export Transactions</h2>
+                        <p className="text-xs text-stone-400 dark:text-stone-500">
+                            Unduh laporan keuangan per siklus dalam format Excel (.xlsx) atau CSV.
+                        </p>
+                    </div>
                 </div>
-                <p className="text-sm text-stone-500 dark:text-stone-400 mb-4">
-                    Download your transaction history for the current budget cycle.
-                </p>
-                <button
-                    type="button"
-                    onClick={handleSecureExport}
-                    disabled={isExporting}
-                    className="px-5 py-2.5 rounded-xl font-semibold text-sm shadow-sm transition-all inline-flex items-center gap-2 bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white disabled:opacity-50"
-                >
-                    <Download className="h-4 w-4" />
-                    {isExporting ? 'Memproses di Server...' : 'Download CSV Laporan'}
-                </button>
-                <p className="text-xs text-stone-400 dark:text-stone-500 mt-3 tabular-nums">
-                    Cycle Range: {formatDate(cycleStartDate)} – {formatDate(cycleEndDate)}
-                </p>
+
+                <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">
+                        Pilih Periode Siklus
+                    </label>
+                    <select
+                        value={selectedCycleId}
+                        onChange={(e) => setSelectedCycleId(e.target.value)}
+                        className="w-full p-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-sm font-medium text-stone-900 dark:text-stone-100 outline-none focus:ring-2 focus:ring-emerald-600"
+                    >
+                        {cycleOptions.map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                                {opt.label}
+                            </option>
+                        ))}
+                    </select>
+                    <p className="text-xs text-stone-400 dark:text-stone-500 mt-1.5 tabular-nums">
+                        {exportTransactions.length} transaksi ditemukan pada periode ini
+                    </p>
+                </div>
+
+                <div className="flex flex-wrap gap-3 pt-1">
+                    <button
+                        type="button"
+                        onClick={() => handleExport('xlsx')}
+                        disabled={isExporting || exportTransactions.length === 0}
+                        className="px-4 py-2.5 rounded-xl font-semibold text-sm shadow-sm transition-all inline-flex items-center gap-2 bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white disabled:opacity-45"
+                    >
+                        <FileSpreadsheet className="h-4 w-4" />
+                        {isExporting ? 'Menyiapkan...' : 'Download Excel (.xlsx)'}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleExport('csv')}
+                        disabled={isExporting || exportTransactions.length === 0}
+                        className="px-4 py-2.5 rounded-xl font-semibold text-sm transition-all inline-flex items-center gap-2 border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#0E1110] text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800 disabled:opacity-45"
+                    >
+                        <Download className="h-4 w-4" />
+                        Download CSV (.csv)
+                    </button>
+                </div>
             </div>
         </div>
     );

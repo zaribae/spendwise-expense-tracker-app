@@ -18,7 +18,8 @@
     "recharts": "^3.1.0",
     "remark-gfm": "^4.0.1",
     "sweetalert2": "^11.22.2",
-    "web-vitals": "^2.1.4"
+    "web-vitals": "^2.1.4",
+    "xlsx-js-style": "^1.2.0"
   },
   "scripts": {
     "start": "react-scripts start",
