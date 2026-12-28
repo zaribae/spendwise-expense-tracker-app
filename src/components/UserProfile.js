@@ -118,7 +118,7 @@ export default function UserProfile({ user, cycleConfig, transactions = [], asse
     };
 
     const formatDate = (date) => {
-        return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+        return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
     };
 
     const handleAddOverride = () => {
@@ -151,27 +151,52 @@ export default function UserProfile({ user, cycleConfig, transactions = [], asse
     const sortedOverrides = Object.entries(overrides).sort((a, b) => b[0].localeCompare(a[0]));
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-fade-in">
-            <div className="bg-white dark:bg-[#161A18] p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800">
-                <div className="flex items-center gap-3 mb-5">
-                    <div className="p-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
-                        <User className="h-5 w-5" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start animate-fade-in">
+            <div className="space-y-6">
+                <div className="bg-white dark:bg-[#161A18] p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800">
+                    <div className="flex items-center gap-3 mb-5">
+                        <div className="p-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
+                            <User className="h-5 w-5" />
+                        </div>
+                        <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100">User Profile</h2>
                     </div>
-                    <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100">User Profile</h2>
+                    <div className="space-y-4">
+                        <div>
+                            <label className="block text-xs font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">Full Name</label>
+                            <p className="mt-1 text-base font-semibold text-stone-900 dark:text-stone-100">{user.name}</p>
+                        </div>
+                        <div>
+                            <label className="block text-xs font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">Email</label>
+                            <p className="mt-1 text-base font-medium text-stone-700 dark:text-stone-300">{user.email}</p>
+                        </div>
+                    </div>
                 </div>
-                <div className="space-y-4">
-                    <div>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">Full Name</label>
-                        <p className="mt-1 text-base font-semibold text-stone-900 dark:text-stone-100">{user.name}</p>
+
+                <div className="bg-white dark:bg-[#161A18] p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800">
+                    <div className="flex items-center gap-3 mb-4">
+                        <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400">
+                            <Send className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100">Telegram Bot</h2>
+                        </div>
                     </div>
-                    <div>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">Email</label>
-                        <p className="mt-1 text-base font-medium text-stone-700 dark:text-stone-300">{user.email}</p>
-                    </div>
+                    <p className="text-sm text-stone-500 dark:text-stone-400 mb-5">
+                        Connect your account to log expenses and ask your AI Advisor directly via Telegram chat.
+                    </p>
+                    <button
+                        type="button"
+                        onClick={handleConnectTelegram}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:bg-stone-800 dark:hover:bg-white text-sm font-semibold transition-colors shadow-sm"
+                    >
+                        <Send className="h-4 w-4" />
+                        Connect Telegram
+                    </button>
                 </div>
             </div>
 
-            <div className="bg-white dark:bg-[#161A18] p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800 space-y-5">
+            <div className="space-y-6">
+                <div className="bg-white dark:bg-[#161A18] p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800 space-y-5">
                 <div className="flex items-center gap-3">
                     <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400">
                         <CalendarClock className="h-5 w-5" />
@@ -270,28 +295,6 @@ export default function UserProfile({ user, cycleConfig, transactions = [], asse
                 </button>
             </div>
 
-            <div className="bg-white dark:bg-[#161A18] p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800">
-                <div className="flex items-center gap-3 mb-4">
-                    <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400">
-                        <Send className="h-5 w-5" />
-                    </div>
-                    <div>
-                        <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100">Telegram Bot</h2>
-                    </div>
-                </div>
-                <p className="text-sm text-stone-500 dark:text-stone-400 mb-5">
-                    Connect your account to log expenses and ask your AI Advisor directly via Telegram chat.
-                </p>
-                <button
-                    type="button"
-                    onClick={handleConnectTelegram}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:bg-stone-800 dark:hover:bg-white text-sm font-semibold transition-colors shadow-sm"
-                >
-                    <Send className="h-4 w-4" />
-                    Connect Telegram
-                </button>
-            </div>
-
             <div className="bg-white dark:bg-[#161A18] p-6 rounded-2xl shadow-sm border border-stone-200/80 dark:border-stone-800 space-y-4">
                 <div className="flex items-center gap-3">
                     <div className="p-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
@@ -325,26 +328,27 @@ export default function UserProfile({ user, cycleConfig, transactions = [], asse
                     </p>
                 </div>
 
-                <div className="flex flex-wrap gap-3 pt-1">
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
                     <button
                         type="button"
                         onClick={() => handleExport('xlsx')}
                         disabled={isExporting || exportTransactions.length === 0}
-                        className="px-4 py-2.5 rounded-xl font-semibold text-sm shadow-sm transition-all inline-flex items-center gap-2 bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white disabled:opacity-45"
+                        className="px-4 py-2.5 rounded-xl font-semibold text-sm shadow-sm transition-all inline-flex items-center justify-center gap-2 bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white disabled:opacity-45"
                     >
                         <FileSpreadsheet className="h-4 w-4" />
-                        {isExporting ? 'Menyiapkan...' : 'Download Excel (.xlsx)'}
+                        {isExporting ? 'Menyiapkan...' : 'Excel (.xlsx)'}
                     </button>
                     <button
                         type="button"
                         onClick={() => handleExport('csv')}
                         disabled={isExporting || exportTransactions.length === 0}
-                        className="px-4 py-2.5 rounded-xl font-semibold text-sm transition-all inline-flex items-center gap-2 border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#0E1110] text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800 disabled:opacity-45"
+                        className="px-4 py-2.5 rounded-xl font-semibold text-sm transition-all inline-flex items-center justify-center gap-2 border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#0E1110] text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800 disabled:opacity-45"
                     >
                         <Download className="h-4 w-4" />
-                        Download CSV (.csv)
+                        CSV (.csv)
                     </button>
                 </div>
+            </div>
             </div>
         </div>
     );
