@@ -1,7 +1,7 @@
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, PieChart, Sparkles, Wallet } from 'lucide-react';
 import { useMemo } from 'react';
 import { formatIDR } from '../utils/categories';
-import { formatYMD, getBillScheduleStatus, getCycleRangeForDate, parseCycleConfig } from '../utils/cycle';
+import { formatYMD, getBillScheduleStatus, getCycleRangeForDate, getSafeDailySpend, parseCycleConfig } from '../utils/cycle';
 
 export default function OverviewCockpit({
     stats,
@@ -60,19 +60,23 @@ export default function OverviewCockpit({
     const balance = summary?.balance ?? (income - expenses);
     const savingsRate = income > 0 ? Math.max(0, Math.round(((income - expenses) / income) * 100)) : 0;
 
+    const activeCycleRange = useMemo(
+        () => getCycleRangeForDate(new Date(), cycleConfig || parseCycleConfig('1')),
+        [cycleConfig]
+    );
+
     const unpaidBillsTotal = useMemo(() => {
-        const cfg = cycleConfig || parseCycleConfig('1');
         const now = new Date();
-        const cycleRange = getCycleRangeForDate(now, cfg);
         return bills
             .filter((b) => {
                 if (!b.isActive) return false;
-                const status = getBillScheduleStatus(b, cycleRange, now);
+                const status = getBillScheduleStatus(b, activeCycleRange, now);
                 return status.isDueThisCycle && !status.isPaidThisCycle;
             })
             .reduce((s, b) => s + Number(b.amount || 0), 0);
-    }, [bills, cycleConfig]);
+    }, [bills, activeCycleRange]);
     const freeCash = balance - unpaidBillsTotal;
+    const { daysRemaining, dailyAmount: safeDailySpend } = getSafeDailySpend(freeCash, activeCycleRange.endDate);
 
     return (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -118,6 +122,15 @@ export default function OverviewCockpit({
                             <strong className={freeCash >= 0 ? 'text-emerald-200' : 'text-orange-300'}>{formatIDR(freeCash)}</strong>
                         </p>
                     )}
+                    <p className="text-xs text-emerald-100/75 mt-1.5 tabular-nums">
+                        {safeDailySpend > 0 ? (
+                            <>
+                                Aman belanja: <strong className="text-white">{formatIDR(safeDailySpend)}/hari</strong> &bull; {daysRemaining} hari tersisa
+                            </>
+                        ) : (
+                            <>{daysRemaining} hari menuju gajian berikutnya</>
+                        )}
+                    </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 mb-6 p-3.5 rounded-2xl bg-black/20 border border-white/10 relative z-10">

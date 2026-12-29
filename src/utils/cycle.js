@@ -162,3 +162,9 @@ export function getBillScheduleStatus(bill, cycleRange, today = new Date()) {
         diffDays: getDaysUntilDate(dueDate, today),
     };
 }
+
+export function getSafeDailySpend(freeCash, cycleEndDate, today = new Date()) {
+    const daysRemaining = Math.max(1, getDaysUntilDate(cycleEndDate, today) + 1);
+    const dailyAmount = freeCash > 0 ? Math.floor(freeCash / daysRemaining) : 0;
+    return { daysRemaining, dailyAmount };
+}

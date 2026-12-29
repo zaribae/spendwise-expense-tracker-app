@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "short_name": "DompetHub",
   "name": "DompetHub | Smart AI Personal Finance Tracker",
   "description": "Catat pengeluaran & pemasukan dengan AI bahasa natural, pantau budget, lacak aset, dan sinkronisasi lewat Telegram Bot.",
@@ -12,6 +13,12 @@
       "src": "/images/favicon-192.png",
       "type": "image/png",
       "sizes": "192x192"
+    },
+    {
+      "src": "/images/favicon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
     }
   ],
   "start_url": "/",

@@ -6,6 +6,7 @@ import {
     getCycleRangeForDate,
     getCycleStartDate,
     getDaysUntilDate,
+    getSafeDailySpend,
     parseCycleConfig,
     serializeCycleConfig,
 } from './cycle';
@@ -124,5 +125,19 @@ describe('cycle config & date calculations', () => {
         expect(dueQuarterly.isDueThisCycle).toBe(true);
         expect(formatYMD(dueQuarterly.dueDate)).toBe('2027-01-02');
         expect(dueQuarterly.diffDays).toBe(3);
+    });
+
+    test('computes safe daily spend based on remaining days in cycle', () => {
+        const endDate = new Date(2027, 0, 24);
+        const res = getSafeDailySpend(2500000, endDate, new Date(2026, 11, 30));
+        expect(res.daysRemaining).toBe(26);
+        expect(res.dailyAmount).toBe(Math.floor(2500000 / 26));
+
+        const lastDay = getSafeDailySpend(100000, endDate, endDate);
+        expect(lastDay.daysRemaining).toBe(1);
+        expect(lastDay.dailyAmount).toBe(100000);
+
+        const negative = getSafeDailySpend(-50000, endDate, new Date(2026, 11, 30));
+        expect(negative.dailyAmount).toBe(0);
     });
 });
