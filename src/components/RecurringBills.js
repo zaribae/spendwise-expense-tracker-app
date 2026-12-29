@@ -2,15 +2,28 @@ import { Bell, CheckCircle2, Pause, Play, Plus, Repeat, Trash2, X } from 'lucide
 import { useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
 import { formatIDR, getCategoryMeta } from '../utils/categories';
-import { getBillDueDateInCycle, getCycleRangeForDate, getDaysUntilDate, parseCycleConfig } from '../utils/cycle';
+import { getBillScheduleStatus, getCycleRangeForDate, parseCycleConfig, toMonthKey } from '../utils/cycle';
 
 const BILL_CATEGORIES = ['Housing', 'Utilities', 'Entertainment', 'Education', 'Health', 'Insurance', 'Other'];
+const INTERVAL_OPTIONS = [
+    { value: '1', label: 'Tiap 1 bulan (Bulanan)' },
+    { value: '2', label: 'Tiap 2 bulan' },
+    { value: '3', label: 'Tiap 3 bulan' },
+    { value: '4', label: 'Tiap 4 bulan' },
+    { value: '6', label: 'Tiap 6 bulan' },
+    { value: '12', label: 'Tiap 12 bulan (Tahunan)' },
+];
 
 export default function RecurringBills({ bills = [], assets = [], cycleConfig, onCreate, onUpdate, onPay, onDelete }) {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [name, setName] = useState('');
     const [amount, setAmount] = useState('');
     const [dueDay, setDueDay] = useState('25');
+    const [intervalMonths, setIntervalMonths] = useState('1');
+    const [nextDueMonth, setNextDueMonth] = useState(() => {
+        const d = new Date();
+        return toMonthKey(d.getFullYear(), d.getMonth());
+    });
     const [category, setCategory] = useState('Utilities');
     const [assetId, setAssetId] = useState(() => (assets[0]?.assetId || ''));
 
@@ -27,15 +40,19 @@ export default function RecurringBills({ bills = [], assets = [], cycleConfig, o
         let totalUnpaid = 0;
         bills.forEach((b) => {
             if (!b.isActive) return;
+            const status = getBillScheduleStatus(b, cycleRange, now);
+            if (!status.isDueThisCycle) return;
             const amt = Number(b.amount || 0);
             totalActive += amt;
-            if (b.lastPaidMonth !== activeCycleKey) totalUnpaid += amt;
+            if (!status.isPaidThisCycle) totalUnpaid += amt;
         });
         return { totalActive, totalUnpaid };
-    }, [bills, activeCycleKey]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [bills, cycleRange]);
 
     const sortedBills = useMemo(
-        () => [...bills].sort((a, b) => getBillDueDateInCycle(a.dueDay, cycleRange) - getBillDueDateInCycle(b.dueDay, cycleRange)),
+        () => [...bills].sort((a, b) => getBillScheduleStatus(a, cycleRange, now).dueDate - getBillScheduleStatus(b, cycleRange, now).dueDate),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
         [bills, cycleRange]
     );
 
@@ -43,17 +60,21 @@ export default function RecurringBills({ bills = [], assets = [], cycleConfig, o
         e.preventDefault();
         const amt = parseFloat(amount);
         const day = parseInt(dueDay, 10);
+        const interval = parseInt(intervalMonths, 10) || 1;
         if (!name.trim() || Number.isNaN(amt) || amt <= 0 || Number.isNaN(day)) return;
 
         onCreate({
             name: name.trim(),
             amount: amt,
             dueDay: Math.min(31, Math.max(1, day)),
+            intervalMonths: interval,
+            nextDueMonth: interval > 1 ? nextDueMonth : '',
             category,
             assetId,
         });
         setName('');
         setAmount('');
+        setIntervalMonths('1');
         setIsFormOpen(false);
     };
 
@@ -151,6 +172,30 @@ export default function RecurringBills({ bills = [], assets = [], cycleConfig, o
                             </select>
                         </div>
                         <div>
+                            <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">Frekuensi</label>
+                            <select
+                                value={intervalMonths}
+                                onChange={(e) => setIntervalMonths(e.target.value)}
+                                className="w-full p-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-stone-900 dark:text-stone-100 outline-none"
+                            >
+                                {INTERVAL_OPTIONS.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                ))}
+                            </select>
+                        </div>
+                        {Number(intervalMonths) > 1 && (
+                            <div>
+                                <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">Jatuh Tempo Pertama</label>
+                                <input
+                                    type="month"
+                                    value={nextDueMonth}
+                                    onChange={(e) => setNextDueMonth(e.target.value)}
+                                    className="w-full p-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-[#0E1110] text-stone-900 dark:text-stone-100 outline-none"
+                                    required
+                                />
+                            </div>
+                        )}
+                        <div>
                             <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">Dompet Default</label>
                             <select
                                 value={assetId}
@@ -178,17 +223,21 @@ export default function RecurringBills({ bills = [], assets = [], cycleConfig, o
                 {sortedBills.length > 0 ? sortedBills.map((bill) => {
                     const meta = getCategoryMeta(bill.category, 'expense');
                     const Icon = meta.icon;
-                    const isPaidThisCycle = bill.lastPaidMonth === activeCycleKey;
-                    const dueDate = getBillDueDateInCycle(bill.dueDay, cycleRange);
-                    const diffDays = getDaysUntilDate(dueDate, now);
-                    const dueDateText = dueDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+                    const { intervalMonths: freq, dueDate, isDueThisCycle, isPaidThisCycle, diffDays } = getBillScheduleStatus(bill, cycleRange, now);
+                    const dueDateText = dueDate.toLocaleDateString('id-ID', {
+                        day: 'numeric',
+                        month: 'short',
+                        ...(freq > 1 ? { year: 'numeric' } : {}),
+                    });
                     const dueLabel = isPaidThisCycle
                         ? 'Lunas Siklus Ini'
-                        : diffDays === 0
-                            ? 'Jatuh Tempo Hari Ini'
-                            : diffDays > 0
-                                ? `${diffDays} hari lagi`
-                                : `Telat ${Math.abs(diffDays)} hari`;
+                        : !isDueThisCycle
+                            ? 'Jadwal Mendatang'
+                            : diffDays === 0
+                                ? 'Jatuh Tempo Hari Ini'
+                                : diffDays > 0
+                                    ? `${diffDays} hari lagi`
+                                    : `Telat ${Math.abs(diffDays)} hari`;
 
                     return (
                         <div
@@ -205,16 +254,20 @@ export default function RecurringBills({ bills = [], assets = [], cycleConfig, o
                                     <div>
                                         <h4 className="font-bold text-stone-900 dark:text-stone-100">{bill.name}</h4>
                                         <p className="text-xs text-stone-400 dark:text-stone-500">
-                                            Jatuh tempo {dueDateText} &bull; {bill.category}
+                                            Jatuh tempo {dueDateText}
+                                            {freq > 1 ? ` • Tiap ${freq} bln` : ''}
+                                            {' '}• {bill.category}
                                         </p>
                                     </div>
                                 </div>
                                 <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
                                     isPaidThisCycle
                                         ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
-                                        : diffDays <= 3
-                                            ? 'bg-orange-100 dark:bg-orange-950 text-[#C85A32] dark:text-[#F08C69]'
-                                            : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300'
+                                        : !isDueThisCycle
+                                            ? 'bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400'
+                                            : diffDays <= 3
+                                                ? 'bg-orange-100 dark:bg-orange-950 text-[#C85A32] dark:text-[#F08C69]'
+                                                : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300'
                                 }`}>
                                     {dueLabel}
                                 </span>

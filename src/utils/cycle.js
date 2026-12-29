@@ -137,3 +137,28 @@ export function getDaysUntilDate(targetDate, fromDate = new Date()) {
     const targetUtc = Date.UTC(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
     return Math.round((targetUtc - fromUtc) / 86400000);
 }
+
+export function getBillScheduleStatus(bill, cycleRange, today = new Date()) {
+    const intervalMonths = Math.max(1, parseInt(bill?.intervalMonths, 10) || 1);
+    const isPaidThisCycle = bill?.lastPaidMonth === cycleRange.cycleKey;
+    let dueDate;
+    let isDueThisCycle;
+
+    if (intervalMonths > 1 && /^\d{4}-\d{2}$/.test(bill?.nextDueMonth || '')) {
+        const [y, m] = bill.nextDueMonth.split('-').map((v) => parseInt(v, 10));
+        const clampedDay = clamp(parseInt(bill?.dueDay, 10) || 1, 1, getDaysInMonth(y, m - 1));
+        dueDate = new Date(y, m - 1, clampedDay);
+        isDueThisCycle = dueDate <= cycleRange.endDate;
+    } else {
+        dueDate = getBillDueDateInCycle(bill?.dueDay, cycleRange);
+        isDueThisCycle = true;
+    }
+
+    return {
+        intervalMonths,
+        dueDate,
+        isDueThisCycle,
+        isPaidThisCycle,
+        diffDays: getDaysUntilDate(dueDate, today),
+    };
+}

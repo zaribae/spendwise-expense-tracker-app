@@ -1,6 +1,7 @@
 import {
     formatYMD,
     getBillDueDateInCycle,
+    getBillScheduleStatus,
     getCycleRangeByMonth,
     getCycleRangeForDate,
     getCycleStartDate,
@@ -91,5 +92,37 @@ describe('cycle config & date calculations', () => {
             endDate: new Date(2027, 0, 22),
         };
         expect(formatYMD(getBillDueDateInCycle(24, shortenedCycle))).toBe('2027-01-22');
+    });
+
+    test('computes multi-month bill schedule status accurately', () => {
+        const decCycle = {
+            cycleKey: '2026-12',
+            startDate: new Date(2026, 11, 23),
+            endDate: new Date(2027, 0, 24),
+        };
+        const today = new Date(2026, 11, 30);
+
+        const monthly = getBillScheduleStatus({ dueDay: 2, lastPaidMonth: '' }, decCycle, today);
+        expect(monthly.isDueThisCycle).toBe(true);
+        expect(formatYMD(monthly.dueDate)).toBe('2027-01-02');
+        expect(monthly.diffDays).toBe(3);
+
+        const futureQuarterly = getBillScheduleStatus(
+            { dueDay: 2, intervalMonths: 3, nextDueMonth: '2027-03', lastPaidMonth: '2026-12' },
+            decCycle,
+            today
+        );
+        expect(futureQuarterly.isDueThisCycle).toBe(false);
+        expect(formatYMD(futureQuarterly.dueDate)).toBe('2027-03-02');
+        expect(futureQuarterly.isPaidThisCycle).toBe(true);
+
+        const dueQuarterly = getBillScheduleStatus(
+            { dueDay: 2, intervalMonths: 3, nextDueMonth: '2027-01', lastPaidMonth: '' },
+            decCycle,
+            today
+        );
+        expect(dueQuarterly.isDueThisCycle).toBe(true);
+        expect(formatYMD(dueQuarterly.dueDate)).toBe('2027-01-02');
+        expect(dueQuarterly.diffDays).toBe(3);
     });
 });

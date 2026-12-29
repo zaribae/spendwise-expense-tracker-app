@@ -1,7 +1,7 @@
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, PieChart, Sparkles, Wallet } from 'lucide-react';
 import { useMemo } from 'react';
 import { formatIDR } from '../utils/categories';
-import { formatYMD, getCycleRangeForDate, parseCycleConfig } from '../utils/cycle';
+import { formatYMD, getBillScheduleStatus, getCycleRangeForDate, parseCycleConfig } from '../utils/cycle';
 
 export default function OverviewCockpit({
     stats,
@@ -62,9 +62,14 @@ export default function OverviewCockpit({
 
     const unpaidBillsTotal = useMemo(() => {
         const cfg = cycleConfig || parseCycleConfig('1');
-        const { cycleKey } = getCycleRangeForDate(new Date(), cfg);
+        const now = new Date();
+        const cycleRange = getCycleRangeForDate(now, cfg);
         return bills
-            .filter((b) => b.isActive && b.lastPaidMonth !== cycleKey)
+            .filter((b) => {
+                if (!b.isActive) return false;
+                const status = getBillScheduleStatus(b, cycleRange, now);
+                return status.isDueThisCycle && !status.isPaidThisCycle;
+            })
             .reduce((s, b) => s + Number(b.amount || 0), 0);
     }, [bills, cycleConfig]);
     const freeCash = balance - unpaidBillsTotal;
