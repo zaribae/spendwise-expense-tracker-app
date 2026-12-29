@@ -1,4 +1,4 @@
-import { Bell, CheckCircle2, Pause, Play, Plus, Repeat, Trash2, X } from 'lucide-react';
+import { Bell, CheckCircle2, Pause, Pencil, Play, Plus, Repeat, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
 import { formatIDR, getCategoryMeta } from '../utils/categories';
@@ -16,6 +16,7 @@ const INTERVAL_OPTIONS = [
 
 export default function RecurringBills({ bills = [], assets = [], cycleConfig, onCreate, onUpdate, onPay, onDelete }) {
     const [isFormOpen, setIsFormOpen] = useState(false);
+    const [editingBillId, setEditingBillId] = useState(null);
     const [name, setName] = useState('');
     const [amount, setAmount] = useState('');
     const [dueDay, setDueDay] = useState('25');
@@ -56,6 +57,28 @@ export default function RecurringBills({ bills = [], assets = [], cycleConfig, o
         [bills, cycleRange]
     );
 
+    const resetForm = () => {
+        setEditingBillId(null);
+        setName('');
+        setAmount('');
+        setDueDay('25');
+        setIntervalMonths('1');
+        setIsFormOpen(false);
+    };
+
+    const startEdit = (bill) => {
+        setEditingBillId(bill.billId);
+        setName(bill.name || '');
+        setAmount(String(bill.amount || ''));
+        setDueDay(String(bill.dueDay || '25'));
+        const freq = Math.max(1, parseInt(bill.intervalMonths, 10) || 1);
+        setIntervalMonths(String(freq));
+        setNextDueMonth(bill.nextDueMonth || toMonthKey(now.getFullYear(), now.getMonth()));
+        setCategory(bill.category || 'Utilities');
+        setAssetId(bill.assetId || '');
+        setIsFormOpen(true);
+    };
+
     const handleSubmit = (e) => {
         e.preventDefault();
         const amt = parseFloat(amount);
@@ -63,7 +86,7 @@ export default function RecurringBills({ bills = [], assets = [], cycleConfig, o
         const interval = parseInt(intervalMonths, 10) || 1;
         if (!name.trim() || Number.isNaN(amt) || amt <= 0 || Number.isNaN(day)) return;
 
-        onCreate({
+        const payload = {
             name: name.trim(),
             amount: amt,
             dueDay: Math.min(31, Math.max(1, day)),
@@ -71,11 +94,13 @@ export default function RecurringBills({ bills = [], assets = [], cycleConfig, o
             nextDueMonth: interval > 1 ? nextDueMonth : '',
             category,
             assetId,
-        });
-        setName('');
-        setAmount('');
-        setIntervalMonths('1');
-        setIsFormOpen(false);
+        };
+        if (editingBillId) {
+            onUpdate(editingBillId, payload);
+        } else {
+            onCreate(payload);
+        }
+        resetForm();
     };
 
     const confirmDelete = (billId) => {
@@ -110,7 +135,7 @@ export default function RecurringBills({ bills = [], assets = [], cycleConfig, o
                     </div>
                     <button
                         type="button"
-                        onClick={() => setIsFormOpen((v) => !v)}
+                        onClick={() => (isFormOpen ? resetForm() : setIsFormOpen(true))}
                         className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-emerald-950 hover:bg-emerald-50 font-bold text-sm shadow-sm transition-colors"
                     >
                         {isFormOpen ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
@@ -124,7 +149,9 @@ export default function RecurringBills({ bills = [], assets = [], cycleConfig, o
                     onSubmit={handleSubmit}
                     className="bg-white dark:bg-[#161A18] p-5 sm:p-6 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm space-y-4 animate-fade-in"
                 >
-                    <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100">Tambah Tagihan Rutin</h3>
+                    <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100">
+                        {editingBillId ? 'Edit Tagihan Rutin' : 'Tambah Tagihan Rutin'}
+                    </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div className="sm:col-span-2">
                             <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">Nama Tagihan</label>
@@ -212,7 +239,7 @@ export default function RecurringBills({ bills = [], assets = [], cycleConfig, o
                             type="submit"
                             className="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 text-white text-sm font-bold transition-colors"
                         >
-                            Simpan Tagihan
+                            {editingBillId ? 'Simpan Perubahan' : 'Simpan Tagihan'}
                         </button>
                     </div>
                 </form>
@@ -293,6 +320,14 @@ export default function RecurringBills({ bills = [], assets = [], cycleConfig, o
                                 </button>
 
                                 <div className="flex items-center gap-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => startEdit(bill)}
+                                        title="Edit Tagihan"
+                                        className="p-1.5 rounded-lg text-stone-400 hover:text-emerald-700 dark:hover:text-emerald-400"
+                                    >
+                                        <Pencil className="h-4 w-4" />
+                                    </button>
                                     <button
                                         type="button"
                                         onClick={() => onUpdate(bill.billId, { isActive: !bill.isActive })}
